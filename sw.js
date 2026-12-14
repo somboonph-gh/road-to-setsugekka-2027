@@ -1,0 +1,6 @@
+const CACHE='rts-642fbc35';
+const FILES=["./", "index.html", "manifest.webmanifest", "leaflet.js", "leaflet.css", "fonts.css", "icon-192.png", "icon-512.png", "icon-180.png", "fonts/bai-jamjuree-latin-400-normal.woff2", "fonts/bai-jamjuree-latin-600-normal.woff2", "fonts/bai-jamjuree-latin-700-normal.woff2", "fonts/bai-jamjuree-thai-400-normal.woff2", "fonts/bai-jamjuree-thai-600-normal.woff2", "fonts/bai-jamjuree-thai-700-normal.woff2", "fonts/dotgothic16-111-400-normal.woff2", "fonts/dotgothic16-118-400-normal.woff2", "fonts/dotgothic16-97-400-normal.woff2", "fonts/dotgothic16-latin-400-normal.woff2", "tiles-base.json", "tiles-hak.json", "tiles-kan.json", "tiles-nag.json", "tiles-toy.json", "tiles-tyo.json"];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==location.origin)return;
+e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request).then(n=>{const c=n.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return n}).catch(()=>caches.match('index.html'))))});

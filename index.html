@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d2a4a">
+<title>Road to Setsugekka</title>
+<meta name="claude:search" content="A cartoon-illustrated mobile trip app for a winter trip in Japan through Toyama, Kanazawa, Himi, Hakuba, Nagano and Tokyo, ending with the Setsugekka scenic train. Tabs for home countdown, day-by-day plans, saved places on a zoomable map of Japan and an SOS page. Thai and English, with chunky retro-game styling.">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="fonts.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="雪月花 Trip">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+/* VOICE: playful retro game, warm, travel-buddy
+   IDEA: a handheld RPG save file for the trip, every day is a stage
+   PICTURE: hand-drawn pixel scenes per day, snow falling on the hero
+   COLOUR and TYPE: ice white, navy ink, crab red accent; Bai Jamjuree + DotGothic16
+   LAYOUT: phone column, chunky bordered cards, fixed bottom tab bar */
+:root{color-scheme:light dark;--bg:light-dark(#eaf2fb,#0d1630);--card:light-dark(#fff,#16223f);--ink:light-dark(#1d2a4a,#eaf0ff);--mute:light-dark(#5b6b8a,#a8b6d6);--line:light-dark(#1d2a4a,#9fb3da);--sh:light-dark(#b9cde6,#050a1a);--red:light-dark(#d6334a,#ff5d72);--soft:light-dark(#dce8f7,#22325a);--gold:#c8901c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bai Jamjuree","Noto Sans Thai",system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(light-dark(#fff,#1c2a50) 1.2px,transparent 1.4px);background-size:22px 22px}
+.jp{font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}
+.pix{image-rendering:pixelated;image-rendering:crisp-edges}
+button{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.stick{position:sticky;top:0;z-index:30}
+.stick .top{position:static}
+.stick .tabs{position:static;border-top:0;border-bottom:3px solid var(--line);padding:6px 10px}
+.stick .tabs a{min-height:44px}
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+html{scroll-padding-top:140px}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--card);border-bottom:3px solid var(--line)}
+.logo{font-family:"DotGothic16",monospace;font-size:26px;line-height:1;color:var(--red);text-shadow:2px 2px 0 var(--soft);letter-spacing:.02em;background:none;border:0;padding:0;cursor:pointer}
+.chipbtn{min-width:64px;min-height:44px;border:3px solid var(--line);border-radius:12px;background:var(--card);box-shadow:4px 4px 0 var(--sh);font-weight:700;font-size:18px;cursor:pointer}
+.chipbtn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--sh)}
+main{max-width:560px;margin:0 auto;padding:16px 16px calc(110px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:5px 5px 0 var(--sh);margin:0 0 18px}
+.pad{padding:18px}
+.scene{display:block;width:100%;aspect-ratio:16/9;border-radius:12px}
+.framed{border:4px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:5px 5px 0 var(--sh);background:var(--soft);margin-bottom:18px;position:relative}
+.framed canvas,.framed img{display:block;width:100%;aspect-ratio:16/9}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+.lbl{font-size:14px;font-weight:700;color:var(--mute);letter-spacing:.02em}
+.red{color:var(--red)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border:3px solid var(--line);border-radius:12px;background:var(--card);box-shadow:4px 4px 0 var(--sh);font-weight:700;text-decoration:none;cursor:pointer}
+.btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--sh)}
+.btn.primary{background:var(--red);color:#fff;border-color:var(--line)}
+.ic{width:18px;height:18px;flex:none}
+</style>
+<div class="stick">
+<header class="top">
+  <button class="logo" id="logo" aria-label="Home">ROAD TO 雪月花!</button>
+  <button class="chipbtn" id="lang" aria-label="Switch language">EN</button>
+</header>
+<nav class="tabs" id="tabs" aria-label="Sections">
+  <a href="#home" data-t="home">HOME</a>
+  <a href="#days" data-t="days">DAYS</a>
+  <a href="#places" data-t="places">PLACES</a>
+  <a href="#sos" data-t="sos">SOS</a>
+</nav>
+</div>
+
+<main id="app" aria-live="polite"></main>
+
+<style>
+.hero{position:relative}
+#heroc svg{display:block;width:100%;aspect-ratio:16/9}
+.snowfx{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#fff 1.6px,transparent 2px),radial-gradient(#ffffffcc 1.1px,transparent 1.5px);background-size:46px 46px,29px 29px;animation:snow 10s linear infinite}
+@keyframes snow{to{background-position:12px 46px,-10px 58px}}
+.hero .title{position:absolute;left:0;right:0;top:2%;text-align:center;pointer-events:none;line-height:1.1}
+.hero .title b{font-family:"DotGothic16",monospace;font-weight:400;font-size:clamp(30px,10vw,48px);color:#fff;-webkit-text-stroke:2px var(--red);paint-order:stroke;text-shadow:3px 3px 0 #d6334a}
+.hero .title span{display:inline-block;margin-top:2px;padding:3px 14px;border-radius:999px;background:#ffffffe0;color:#1d2a4a;font-weight:700;font-size:14px}
+.greet{text-align:center}
+.greet h2{font-size:28px;color:var(--red)}
+.avs{display:flex;justify-content:center;gap:14px;margin:-48px 0 12px}
+.avs .av{width:84px;height:84px;border:4px solid var(--line);border-radius:18px;box-shadow:4px 4px 0 var(--sh);background:#cfe3fa;overflow:hidden}
+.avs .av svg,.hero .chars>svg{display:block;width:100%;height:100%}
+.hero .chars{position:absolute;left:0;right:0;bottom:2%;height:62%;display:flex;justify-content:center;gap:1%;pointer-events:none}
+.hero .chars>svg{width:auto}
+.greet{margin-top:52px}
+.count{display:flex;align-items:baseline;justify-content:center;gap:12px;margin:12px 0 8px}
+.count b{font-size:clamp(56px,18vw,84px);line-height:1;color:var(--red)}
+.count span{font-size:22px;font-weight:700}
+.first{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;margin:6px 0 16px}
+.tag{background:var(--ink);color:var(--card);font-weight:700;font-size:13px;padding:3px 10px;border-radius:7px;white-space:nowrap}
+.track{position:relative;margin:28px 4px 6px;height:22px;border:3px solid var(--line);border-radius:999px;background:repeating-linear-gradient(90deg,var(--soft) 0 14px,transparent 14px 26px),var(--card)}
+.track i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--red);opacity:.85}
+.track img{position:absolute;bottom:12px;width:84px}
+.trackl{display:flex;justify-content:space-between;font-weight:700;color:var(--mute);font-size:14px}
+.trackl b{color:var(--red);font-size:17px}
+.nav{display:flex;align-items:center;gap:16px;padding:16px 18px;text-decoration:none;cursor:pointer;width:100%;text-align:left;background:var(--card)}
+.nav svg.big{width:52px;height:52px;flex:none}
+.nav h3{font-size:24px}
+.nav .go{margin-left:auto;color:var(--red);font-size:22px}
+.dl em{display:block;font-style:normal;font-size:14px;font-weight:600}.dl em.rem{color:var(--mute);font-weight:400}.dl .bkk{color:var(--mute);font-weight:400}
+.dl .chip{display:inline-block;font-style:normal;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;margin:4px 0 2px;background:var(--soft)}
+.dl .st-now .chip{background:#d6334a;color:#fff}.dl .st-ok .chip{background:#2f8a57;color:#fff}.dl .st-late .chip{background:#888;color:#fff}
+.dl li.st-now{background:#fde8eb;margin:0 -12px;padding:0 12px}.dl li.st-ok b{color:var(--mute)}
+.dlalert{background:#d6334a;color:#fff;font-weight:700;border-radius:12px;padding:10px 12px;margin:8px 0;animation:dlp 1.6s ease-in-out infinite}@keyframes dlp{50%{opacity:.75}}
+.dlcard .btn{margin-top:12px}
+.todo{list-style:none;margin:10px 0 0;padding:0}
+.todo li{border-top:2px dashed var(--soft)}
+.todo label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer}
+.todo input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--red);flex:none}
+.todo small{display:block;color:var(--mute);font-size:14px}
+.todo input:checked+span{text-decoration:line-through;opacity:.55}
+</style>
+
+<style>
+.dlist{display:grid;gap:16px}
+.drow{display:grid;grid-template-columns:42% 1fr;gap:14px;align-items:center;padding:10px;text-decoration:none;margin:0}
+.drow img{width:100%;aspect-ratio:16/9;border-radius:8px;border:3px solid var(--line)}
+.drow .lbl{font-size:13px}
+.drow h3{font-size:clamp(19px,5.4vw,26px);margin-top:4px}
+.drow.today{border-color:var(--red);box-shadow:5px 5px 0 light-dark(#f3b6c0,#5a1824)}
+.drow.past{opacity:.6}
+.dhead{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:10px;margin-bottom:18px}
+.dhead .arrow{height:60px;border:3px solid var(--line);border-radius:12px;background:var(--card);box-shadow:4px 4px 0 var(--sh);cursor:pointer;font-size:20px}
+.dhead .arrow:disabled{opacity:.3;cursor:default}
+.dhead .mid{text-align:center}
+.dhead h2{font-size:clamp(24px,7vw,34px);color:var(--red);margin-top:4px}
+.stay{display:flex;gap:10px;align-items:center;padding:12px 16px;font-weight:700}
+.item .kind{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--mute);letter-spacing:.06em}
+.item .t{margin-left:auto;font-size:28px;font-weight:700;color:var(--red);white-space:nowrap;font-variant-numeric:tabular-nums}
+.item h3{font-size:22px;margin:10px 0 2px}
+.item .jp{color:var(--mute);font-size:19px}
+.item p{margin:8px 0 0;color:var(--ink)}
+.item .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.bk{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:6px;border:2px solid var(--red);color:var(--red);font-size:12px;font-weight:700;vertical-align:middle;letter-spacing:0}
+.tip{display:flex;gap:12px;padding:16px 18px;background:light-dark(#fff7e3,#2b2614);border-color:var(--gold)}
+.tip b{color:var(--gold)}
+</style>
+
+<style>
+.chips{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:46px;padding:6px 18px;border:3px solid var(--line);border-radius:999px;background:var(--card);font-weight:700;font-size:17px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.map{position:relative;border:4px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:5px 5px 0 var(--sh);margin-bottom:14px;background:var(--soft)}
+.map svg{display:block;width:100%;height:auto}
+.map .pin{cursor:pointer}
+.map #lmapi{height:340px;background:#eef2f7;z-index:0}
+.lpin{background:none;border:0}
+.map .leaflet-control-attribution{font-size:11px}
+.map small{position:absolute;z-index:500;left:8px;top:8px;font-size:12px;background:#ffffffd0;color:#1d2a4a;padding:1px 7px;border-radius:6px}
+.place{display:grid;grid-template-columns:64px 1fr 44px;gap:14px;padding:14px;align-items:start;scroll-margin-top:90px}
+.place.sel{border-color:var(--red)}
+.place .badge{width:64px;height:64px;border-radius:12px;background:var(--soft);display:grid;place-items:center;position:relative}
+.place .badge svg{width:34px;height:34px}
+.place .badge i{position:absolute;top:-8px;left:-8px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--card);font-style:normal;font-weight:700;font-size:13px;display:grid;place-items:center}
+.place h3{font-size:20px}
+.place .jp{color:var(--mute);font-size:16px}
+.place p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.place .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.place .acts .btn{min-height:42px;padding:6px 12px;font-size:15px}
+.heart{width:44px;height:44px;border:0;background:none;cursor:pointer;padding:0;color:var(--mute)}
+.heart[aria-pressed=true]{color:var(--red)}
+.heart svg{width:30px;height:30px}
+.empty{text-align:center;color:var(--mute);padding:24px}
+</style>
+
+<style>
+.sos{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.call{display:block;padding:14px;text-decoration:none;margin:0;text-align:center}
+.call b{display:block;font-size:44px;line-height:1.1;color:var(--red);font-variant-numeric:tabular-nums}
+.call span{font-weight:700}
+.call small{display:block;color:var(--mute);font-size:13px}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{display:flex;gap:12px;justify-content:space-between;align-items:baseline;padding:10px 0;border-top:2px dashed var(--soft);flex-wrap:wrap}
+.rows li:first-child{border-top:0}
+.rows a,.rows .num{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rows small{display:block;color:var(--mute);font-size:14px}
+.phr{display:grid;gap:12px}
+.phr button{text-align:left;padding:14px 16px;margin:0;cursor:pointer;width:100%}
+.phr .jp{font-size:22px;font-weight:700;display:block}
+.phr small{color:var(--mute);font-size:15px}
+.big{position:fixed;inset:0;z-index:50;background:var(--card);display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;gap:20px}
+.big.on{display:flex}
+.big .jp{font-size:clamp(34px,10vw,60px);font-weight:700;line-height:1.3}
+.notes label{display:block;font-weight:700;margin-top:12px}
+.notes input,.notes textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:3px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+.notes textarea{min-height:70px;resize:vertical}
+</style>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:3px solid var(--line)}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:54px;border-radius:12px;font-weight:700;font-size:clamp(15px,4.4vw,20px);text-decoration:none;letter-spacing:.04em;color:var(--mute)}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--card)}
+.sample{font-size:13px;color:var(--mute);margin:-8px 0 16px}
+</style>
+
+<div class="big" id="big" role="dialog" aria-modal="true" aria-label="Phrase">
+  <span class="jp" id="bigjp"></span>
+  <span id="bigtx" style="color:var(--mute);font-size:18px"></span>
+  <button class="btn primary" id="bigx">OK</button>
+</div>
+
+<script src="leaflet.js"></script>
+<script>
+{
+/* ---------- storage ---------- */
+const store={get(k,d){try{const v=localStorage.getItem('rts_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('rts_'+k,JSON.stringify(v))}catch(e){}}};
+let L=store.get('lang','th');
+
+/* ---------- places ---------- */
+// [key, en, jp, cat, region, lat, lng, th note, en note, maps query]
+const PL_RAW=[
+['bkk','Suvarnabhumi Airport','スワンナプーム空港','move','bkk',13.6900,100.7501,'เคาน์เตอร์ Thai Airways · ขาออกชั้น 4','Thai Airways counters · departures level 4','Suvarnabhumi Airport Departures',1],
+['narita','Narita Airport T1','成田空港 第1ターミナル','move','tyo',35.7636,140.3859,'ขาเข้า TG676 · ขากลับ TG641','Arrive TG676 · depart TG641','Narita Airport Terminal 1',1],
+['toyst','Toyama Station','富山駅','move','toy',36.7013,137.2133,'ฐานหลัก 4 คืน · ชินคันเซ็น + รถราง','Base for 4 nights · shinkansen + trams','Toyama Station'],
+['vischio','Hotel Vischio Toyama','ホテルヴィスキオ富山','stay','toy',36.7008,137.2125,'ที่พัก 9–13 ม.ค. ติดสถานีโทยามะ · ห้องทวิน','Our hotel 9–13 Jan, right at Toyama Station · twin room','Hotel Vischio Toyama'],
+['baysho','Toyama Bay Shokudo','富山湾食堂','eat','toy',36.7017,137.2122,'ซีฟู้ดในสถานี เปิดถึง 22:00','Station seafood, open to 22:00','Toyama Bay Shokudo Toyama Station'],
+['minamoto','Minamoto (station shop)','源 富山駅店','eat','toy',36.7010,137.2129,'โอนิกิริกุ้งขาว · ซูชิเทราต์','White-shrimp onigiri · trout sushi','ますのすし本舗 源 富山駅'],
+['gen','Masunosushi Gen (platform)','ますのすし 源 新幹線ホーム','eat','toy',36.7016,137.2138,'ซื้อบนชานชาลาชินคันเซ็น','On the shinkansen platform','ますのすし本舗 源 富山駅 新幹線'],
+['ashigaru','Ashigaru Onigiri','足軽おにぎり','eat','toy',36.6899,137.2160,'เชฟปั้นโอนิกิริต่อหน้า เปิด 7:00','Onigiri made in front of you, from 7:00','足軽おにぎり 富山'],
+['iroha','Menya Iroha','麺家いろは CiC店','eat','toy',36.6998,137.2141,'ราเมงดำโทยามะ หน้าสถานี','Toyama black ramen by the station','麺家いろは CiC店'],
+['sushitama','Sushitama, Toyama Station','廻る富山湾 すし玉 富山駅店','eat','toy',36.7010,137.2128,'ซูชิสายพานในสถานี (ตลาด Tomarche ชั้น 1) · ปลาจากท่าเรือโทยามะ/ฮิมิ/คานาซาวะ · คิวยาว','Conveyor sushi inside the station (Tomarche market, 1F) · fish from Toyama, Himi and Kanazawa ports · long queues','廻る富山湾 すし玉 富山駅店'],
+['shiroebi','Shiroebi-tei','白えび亭','eat','toy',36.7015,137.2127,'ข้าวหน้าเทมปุระกุ้งขาว','White-shrimp tempura bowl','白えび亭 富山駅'],
+['kansui','Fugan Canal Kansui Park','富岩運河環水公園','do','toy',36.7088,137.2083,'สตาร์บัคส์วิวสวย ค่ำเปิดไฟ','Pretty Starbucks, lit at dusk','Fugan Canal Kansui Park'],
+['cityhall','Toyama City Hall Observation Tower','富山市役所展望塔','do','toy',36.6959,137.2126,'จุดชมวิวสูง 70 ม. เข้าฟรี เห็นทาเตยามะ','Free 70 m lookout with Tateyama views','富山市役所展望塔'],
+['glass','Toyama Glass Art Museum','富山市ガラス美術館','do','toy',36.6917,137.2154,'ตัวเลือกบ่าย · ห้อง Chihuly ชั้น 6','Spare-time option · Chihuly room','Toyama Glass Art Museum'],
+['amaharashi','Amaharashi Coast','雨晴海岸','do','toy',36.8165,137.0480,'เทือกเขาทาเตยามะหลังทะเล ช่วงเช้า','Tateyama peaks over the sea, mornings','Amaharashi Coast'],
+['uoichiba','Uoichiba Shokudo','魚市場食堂','eat','toy',36.8583,136.9905,'ข้าวหน้าบุริฤดูหนาว 6:30–15:00','Winter yellowtail bowls, 6:30–15:00','Himi Uoichiba Shokudo'],
+['banya','Himi Banya-gai','ひみ番屋街','do','toy',36.8641,136.9886,'ตลาด + บ่อแช่เท้าวิวทะเล','Market + seaside foot bath','Himi Banya-gai'],
+['soyu','Himi Onsen Soyu','総湯','onsen','toy',36.8647,136.9879,'ออนเซ็นติดตลาด ~¥1,000','Onsen next to the market, ~¥1,000','ひみ番屋街 総湯'],
+['iwase','Iwase old port town','岩瀬 旧馬場家住宅','do','toy',36.7571,137.2286,'เมืองท่าเก่า · รถราง Toyama Port Line ~25 นาทีจากสถานีโทยามะ','Old port town · ~25 min on the Toyama Port Line tram','旧馬場家住宅 富山市岩瀬'],
+['zuiryuji','Zuiryu-ji Temple','瑞龍寺','do','toy',36.7362,137.0179,'วัดเซนสมบัติชาติ ¥500 · ม.ค. ปิด 16:00','National Treasure Zen temple · ¥500 · closes 16:00 in Jan','瑞龍寺 高岡'],
+['daibutsu','Takaoka Daibutsu','高岡大仏','do','toy',36.7486,137.0238,'พระใหญ่ทองแดง','Bronze Great Buddha','Takaoka Daibutsu'],
+['kanaya','Kanaya-machi','金屋町','do','toy',36.7497,137.0137,'ย่านช่างหล่อ ถนนปูแผ่นทองแดง','Old caster quarter, copper-tile street','Kanayamachi Takaoka'],
+['kanigoya','Kanigoya (Kittokito Market)','かに小屋 新湊きっときと市場','eat','toy',36.7839,137.0957,'ปูแดงต้ม · ชมประมูล 12:30','Boiled red snow crab · 12:30 auction','新湊きっときと市場 かに小屋'],
+['uchikawa','Uchikawa Canal','内川','do','toy',36.7806,137.0975,'หมู่บ้านชาวประมงริมคลอง','Fishing-town canal and bridges','Uchikawa Shinminato'],
+['kanst','Kanazawa Station','金沢駅','move','kan',36.5781,136.6481,'ประตูกลอง Tsuzumi-mon','Tsuzumi-mon drum gate','Kanazawa Station'],
+['kenroku','Kenroku-en','兼六園','do','kan',36.5621,136.6626,'ต้นสนผูกเชือกกันหิมะ yukitsuri','Snow-rope yukitsuri pines','Kenrokuen'],
+['kjo','Kanazawa Castle Park','金沢城公園','do','kan',36.5652,136.6592,'ติดสวนเคนโรคุเอ็น เข้าฟรี ม.ค. เปิด 8:00–17:00','Next to Kenroku-en · free · Jan 8:00–17:00','Kanazawa Castle Park'],
+['omicho','Omicho Market','近江町市場','eat','kan',36.5716,136.6566,'ข้าวหน้าซีฟู้ด Yutaka Suisan','Seafood bowls at Yutaka Suisan','Omicho Market Kanazawa'],
+['higashi','Higashi Chaya','ひがし茶屋街','do','kan',36.5725,136.6667,'ย่านบ้านไม้ ร้านทองคำเปลว','Teahouse lanes, gold-leaf shops','Higashi Chaya District'],
+['museum21','21st Century Museum','金沢21世紀美術館','do','kan',36.5610,136.6583,'สระว่ายน้ำลวงตา','The Swimming Pool installation','21st Century Museum of Contemporary Art Kanazawa'],
+['nagst','Ekirentacar Nagano Office','駅レンタカー 長野営業所','move','nag',36.6431,138.1887,'รับรถ 13 ม.ค. 10:00 · คืน 15 ม.ค. 17:00 · 026-227-8500','Pick-up 13 Jan 10:00 · return 15 Jan 17:00 · 026-227-8500','駅レンタカー 長野営業所'],
+['jigoku','Jigokudani Monkey Park','地獄谷野猿公苑','do','nag',36.7327,138.4626,'ลิงแช่ออนเซ็น เดินหิมะ ~30 นาที','Snow monkeys, ~30 min snowy walk','Jigokudani Monkey Park'],
+['fresa','Sotetsu Fresa Inn Nagano-Zenkojiguchi','相鉄フレッサイン長野善光寺口','stay','nag',36.6437,138.1878,'ที่พัก 15–16 ม.ค. · ล็อบบี้ชั้น 5 ตึกที่มี Lawson ชั้นล่าง','Our hotel 15–16 Jan · front desk on 5F, Lawson on the ground floor','相鉄フレッサイン長野善光寺口'],
+['soba','Shinshu soba near the station','信州そば','eat','nag',36.6450,138.1880,'โซบะชินชู มื้อเย็นคืนสุดท้ายในเขา','Shinshu soba for dinner','信州そば 長野駅'],
+['joetsu','Joetsu-Myoko Station','上越妙高駅','move','nag',37.0841,138.2499,'ขึ้นรถไฟ Setsugekka 10:57','Board the Setsugekka at 10:57','Joetsumyoko Station'],
+['itoigawa','Itoigawa Station','糸魚川駅','move','nag',37.0436,137.8618,'ลง Setsugekka 14:30 ต่อชินคันเซ็น','Off the Setsugekka, onto the shinkansen','Itoigawa Station'],
+['happo','Happo-one · Kokusai lift base','八方尾根 国際ゲレンデ','ski','hak',36.6987,137.8478,'จุดนัด Evergreen ski school','Evergreen ski school meeting point','Happo-one Kokusai lift Hakuba'],
+['mimizuku','Mimizuku no Yu','みみずくの湯','onsen','hak',36.6728,137.8640,'ออนเซ็นวิวภูเขา','Onsen with mountain views','Mimizuku no Yu Hakuba'],
+['happohanten','Happo Hanten','八方飯店','eat','hak',36.6990,137.8556,'อาหารจีนสไตล์ญี่ปุ่น','Japanese-Chinese diner','Happo Hanten Hakuba'],
+['harbor','Hakuba Mountain Harbor','白馬マウンテンハーバー','do','hak',36.7225,137.8345,'กอนโดลา Iwatake จุดชมวิวแอลป์','Iwatake gondola, Alps viewpoint','Hakuba Mountain Harbor'],
+['happonoyu','Happo no Yu','八方の湯','onsen','hak',36.6983,137.8592,'ออนเซ็นกลางหมู่บ้าน Happo','Onsen in Happo village','Happo no Yu Hakuba'],
+['denenshi','Denenshi','でんえんし','eat','hak',36.6935,137.8600,'คอร์สญี่ปุ่น · ต้องจอง','Japanese course dinner · book ahead','Denenshi Hakuba'],
+['yaesu','Yaesu Terminal Hotel','八重洲ターミナルホテル','stay','tyo',35.6829,139.7712,'ที่พักคืน 16 ม.ค. · เดินจากสถานีโตเกียวฝั่ง Yaesu ไม่กี่นาที','Our hotel 16 Jan · a short walk from Tokyo Station’s Yaesu side','Yaesu Terminal Hotel'],
+['ramenst','Tokyo Ramen Street','東京ラーメンストリート','eat','tyo',35.6806,139.7684,'ชั้นใต้ดินสถานีโตเกียวฝั่ง Yaesu · ราเมงดังหลายร้าน','Basement of Tokyo Station, Yaesu side · several famous ramen shops','Tokyo Ramen Street'],
+['motomura','Gyukatsu Motomura Ueno','牛かつもと村 上野','eat','tyo',35.7107,139.7741,'กิวคัตสึ ย่างบนหินร้อน · จากสถานีโตเกียวนั่ง JR ~8 นาที','Beef katsu on a hot stone · ~8 min by JR from Tokyo Station','Gyukatsu Motomura Ueno'],
+['yazawa','Meat Yazawa, Gotanda','ミート矢澤 五反田本店','eat','tyo',35.6260,139.7206,'แฮมเบิร์กและสเต็กวากิวดำ · ร้านหลักที่ Gotanda · คนเยอะช่วงเย็น','Kuroge wagyu hamburg and steak · main branch in Gotanda · busy at dinner','ミート矢澤 五反田本店'],
+['yaesubus','Tokyo Station Yaesu South bus terminal','東京駅八重洲南口 高速バスのりば','move','tyo',35.6794,139.7697,'รถบัส TYO-NRT ไปนาริตะ ทุก 10–15 นาที','TYO-NRT buses to Narita every 10–15 min','東京駅八重洲南口 高速バスターミナル'],
+];
+const PL={};PL_RAW.forEach(r=>PL[r[0]]={k:r[0],en:r[1],jp:r[2],cat:r[3],reg:r[4],lat:r[5],lng:r[6],th_n:r[7],en_n:r[8],q:r[9],nomap:!!r[10]});
+const REG=[['toy','โทยามะ','Toyama'],['kan','คานาซาวะ','Kanazawa'],['hak','ฮาคุบะ','Hakuba'],['nag','นากาโนะ','Nagano'],['tyo','โตเกียว','Tokyo']];
+
+/* ---------- days ---------- */
+// item: [time, kind, place|null, [thName, thNote], [enName, enNote], jp, book?]
+const DAYS=[
+{d:'2027-01-09',sc:'depart',th:'ออกจากบ้าน ไปสนามบิน',en:'Leave home for the airport',stay:['บนเครื่อง TG676 → นาริตะ','On board TG676 → Narita'],items:[
+['05:00','stay',null,['ออกจากบ้าน ขับรถไปสุวรรณภูมิ','เช็กพาสปอร์ต ตั๋ว เงินเยน ใบขับขี่สากล + ใบขับขี่ไทย เสื้อหนาใส่กระเป๋าถือ'],['Leave home, drive to Suvarnabhumi','Passports, tickets, yen, IDP + Thai licence, warm coat in the carry-on'],'いってきます！'],
+['05:45','move','bkk',['ถึงสุวรรณภูมิ','ลงที่ขาออก ชั้น 4'],['Arrive at Suvarnabhumi','Departures, level 4'],'スワンナプーム空港'],
+['06:00','move','bkk',['เช็กอิน Thai Airways','เช็กอินออนไลน์ไว้แล้วตั้งแต่ 8 ม.ค. · มาแค่โหลดกระเป๋า (self bag drop แถว D–E) · เคาน์เตอร์ปิด 50 นาทีก่อนเครื่องออก'],['Check in, Thai Airways','Already checked in online on 8 Jan · just drop the bags (self bag drop, rows D–E) · counters close 50 min before departure'],'チェックイン'],
+['06:20','move','bkk',['ผ่าน ตม. ขาออก','พาสปอร์ตไทยใช้ช่อง auto channel ได้'],['Passport control','Thai passports can use the auto channel'],'出国審査'],
+['06:40','eat','bkk',['มื้อเช้าในสนามบิน','กินเร็ว ๆ ใกล้ประตูขึ้นเครื่อง · บินยาว 6 ชม.'],['Breakfast at the airport','Eat quickly near the gate · it’s a 6-hour flight'],'朝ごはん'],
+['07:15','move','bkk',['ขึ้นเครื่อง','ประตูขึ้นเครื่องปิดก่อนออกราว 20 นาที'],['Boarding','Gates close about 20 min before departure'],'搭乗'],
+['07:45','move','bkk',['TG676 ออกจากกรุงเทพฯ','ถึงนาริตะ 15:50 เวลาญี่ปุ่น (เร็วกว่าไทย 2 ชม.)'],['TG676 departs Bangkok','Lands Narita 15:50 Japan time (2 hr ahead)'],'TG676',1]
+],tip:['เวลาออกของ TG676 ช่วงหลังอยู่ราว 07:45–08:00 เช็กเวลาบนตั๋วอีกครั้งก่อนออกจากบ้าน · ตั้งนาฬิกาเป็นเวลาญี่ปุ่นบนเครื่อง','TG676 has lately left around 07:45–08:00; check your ticket before leaving · switch your watch to Japan time on board.']},
+{d:'2027-01-09',sc:'night',th:'บินสู่แดนหิมะ',en:'Fly to snow country',stay:['Hotel Vischio Toyama · คืนที่ 1 จาก 4','Hotel Vischio Toyama · night 1 of 4'],items:[
+['15:50','move','narita',['ลงจอดนาริตะ T1','ผ่าน ตม. รับกระเป๋า แล้วซื้อตั๋ว N\'EX'],['Land at Narita T1','Immigration, bags, then N\'EX tickets'],'成田空港'],
+['~17:00','move','narita',['N\'EX ไปสถานีโตเกียว','ประมาณ 1 ชม. · ¥3,140'],['N\'EX to Tokyo Station','About 1 hr · ¥3,140'],'成田エクスプレス'],
+['~18:30','move','toyst',['ชินคันเซ็น Kagayaki ไปโทยามะ','ประมาณ 2 ชม. 10 นาที · ¥13,180 จองที่นั่ง'],['Kagayaki shinkansen to Toyama','About 2 hr 10 min · ¥13,180 reserved'],'北陸新幹線 かがやき',1],
+['~21:00','stay','vischio',['เช็กอิน Hotel Vischio Toyama','ติดสถานีโทยามะ · 4 คืน ห้องทวิน · เช็กอินได้ตั้งแต่ 15:00'],['Check in: Hotel Vischio Toyama','At Toyama Station · 4 nights, twin room · check-in from 15:00'],'ホテルヴィスキオ富山'],
+['21:15','eat','baysho',['มื้อดึก Toyama Bay Shokudo','ซีฟู้ดอ่าวโทยามะ ในสถานี เปิดถึง 22:00'],['Late dinner: Toyama Bay Shokudo','Bay seafood in the station, open to 22:00'],'富山湾食堂']
+],tip:['ซื้อ eSIM ก่อนบิน และเอาเสื้อหนาใส่กระเป๋าถือไว้ คืนนี้โทยามะหนาวจัด','Sort an eSIM before flying and keep a warm coat in your carry-on; Toyama nights are cold.']},
+{d:'2027-01-10',sc:'sea',th:'ฮิมิ ทะเลกับภูเขาหิมะ',en:'Himi: sea and snow peaks',stay:['Hotel Vischio Toyama · คืนที่ 2 จาก 4','Hotel Vischio Toyama · night 2 of 4'],items:[
+['~8:00','eat','minamoto',['มื้อเช้า Minamoto ในสถานี','ซื้อโอนิกิริกุ้งขาวหรือซูชิเทราต์ไปกินบนรถ'],['Breakfast: Minamoto','White-shrimp onigiri or trout sushi for the train'],'源'],
+['8:15','move','toyst',['รถไฟไปทาคาโอกะ ต่อสาย Himi','Ainokaze ~20 นาที + JR สาย Himi ~20 นาที'],['Train to Takaoka, then Himi Line','Ainokaze ~20 min + JR Himi Line ~20 min'],'あいの風とやま鉄道 · 氷見線'],
+['9:15','do','amaharashi',['ชายหาด Amaharashi','ช่วงเช้าฟ้าใส เห็นทาเตยามะหลังทะเลชัดที่สุด จุดถ่ายรถไฟ'],['Amaharashi Coast','Clearest Tateyama-over-sea view in the morning; train photo spot'],'雨晴海岸'],
+['11:00','eat','uoichiba',['Uoichiba Shokudo ท่าเรือฮิมิ','ข้าวหน้าบุริฤดูหนาว kanburi · ไปก่อน 11:00'],['Uoichiba Shokudo, Himi port','Winter yellowtail (kanburi) bowls · arrive before 11:00'],'魚市場食堂'],
+['12:30','do','banya',['ตลาด Himi Banya-gai','บ่อแช่เท้าวิวทะเล + จุดชมวิว Himinoe Park ข้างๆ'],['Himi Banya-gai','Seaside foot bath + Himinoe Park lookout next door'],'ひみ番屋街'],
+['13:15','move','toyst',['กลับโทยามะ (ข้ามออนเซ็น Himi Soyu)','JR สาย Himi + Ainokaze ประมาณ 1 ชม.'],['Back to Toyama (skipping Himi Onsen Soyu)','JR Himi Line + Ainokaze, about 1 hr'],'富山駅'],
+['14:30','move','iwase',['รถราง Toyama Port Line ไปอิวาเสะ','ขึ้นที่สถานีโทยามะ ~25 นาที รถทุก ~15 นาที · ลงที่ Higashi-Iwase ก่อนสุดสาย 1 ป้าย · ม.ค. ชายหาดอิวาเสะฮามะหนาวและลมแรง'],['Tram to Iwase: Toyama Port Line','From Toyama Station, ~25 min, every ~15 min · get off at Higashi-Iwase, one stop before the end · Iwasehama beach is cold and windy in January'],'富山港線'],
+['15:00','do','iwase',['เดินเล่นเมืองท่าเก่าอิวาเสะ','แวะ Otsukaya ร้าน dorayaki สามเหลี่ยมก่อน (วันอาทิตย์ปิด 16:00) · บ้านเก่าตระกูล Baba เจ้าของเรือ Kitamae (9:00–17:00) · จุดชมวิวท่าเรือโทยามะ เข้าฟรี'],['Walk the old port town of Iwase','Otsukaya’s triangle dorayaki first (closes 16:00 on Sundays) · former Baba House, a Kitamae ship owner’s home (9:00–17:00) · free Toyama Port Observation Deck'],'岩瀬'],
+['~17:00','move','toyst',['รถรางกลับโทยามะ','เดินไปสถานี Higashi-Iwase ~10 นาที แล้วนั่ง ~23 นาที'],['Tram back to Toyama','~10 min walk to Higashi-Iwase, then ~23 min'],'富山駅'],
+['19:00','eat','iroha',['ราเมงดำ Menya Iroha','ราเมงซีอิ๊วดำสไตล์โทยามะ หน้าสถานี'],['Black ramen: Menya Iroha','Toyama black shoyu ramen by the station'],'麺家いろは']
+],tip:['วันอาทิตย์ร้านดังคิวยาว · Uoichiba Shokudo เสาร์-อาทิตย์เปิดถึง 15:30 ไปก่อน 11:00 · Otsukaya ที่อิวาเสะวันอาทิตย์ปิด 16:00','Sunday queues at the popular spots · Uoichiba Shokudo is open until 15:30 at weekends; get there before 11:00 · Otsukaya in Iwase closes at 16:00 on Sundays.']},
+{d:'2027-01-11',sc:'kanazawa',th:'เดย์ทริปคานาซาวะ',en:'Kanazawa day trip',stay:['Hotel Vischio Toyama · คืนที่ 3 จาก 4','Hotel Vischio Toyama · night 3 of 4'],items:[
+['8:45','move','kanst',['ชินคันเซ็น Tsurugi ไปคานาซาวะ','ประมาณ 20 นาที · ไป-กลับ ¥5,720 ไม่ระบุที่นั่ง'],['Tsurugi shinkansen to Kanazawa','About 20 min · ¥5,720 return, unreserved'],'つるぎ'],
+['9:30','do','kenroku',['สวนเคนโรคุเอ็น','ต้นสนผูกเชือกกันหิมะ yukitsuri วิวฤดูหนาวที่ดังที่สุด'],['Kenroku-en garden','The famous yukitsuri snow-rope pines'],'兼六園'],
+['10:45','do','kjo',['สวนปราสาทคานาซาวะ','ข้ามสะพานจากสวนเคนโรคุเอ็น ประตู Ishikawa-mon กับป้อม Hishi-yagura · สวนเข้าฟรี'],['Kanazawa Castle Park','Cross from Kenroku-en: Ishikawa-mon gate and Hishi-yagura turret · grounds are free'],'金沢城公園'],
+['11:45','eat','omicho',['ตลาดโอมิโจ','ข้าวหน้าซีฟู้ด Yutaka Suisan · เดินจากปราสาท ~10 นาที คิวยาว'],['Omicho Market','Seafood bowls at Yutaka Suisan · ~10 min walk from the castle; expect a queue'],'近江町市場'],
+['13:30','do','higashi',['ย่าน Higashi Chaya','บ้านไม้ร้อยปี ร้านทองคำเปลว ชามัทฉะ'],['Higashi Chaya','Old teahouse lanes, gold leaf, matcha'],'ひがし茶屋街'],
+['15:30','do','museum21',['พิพิธภัณฑ์ 21st Century','สระว่ายน้ำลวงตา ตั๋วโซนจัดแสดงซื้อหน้างาน'],['21st Century Museum','The Swimming Pool · exhibition tickets at the door'],'金沢21世紀美術館'],
+['~17:30','move','kanst',['ชินคันเซ็นกลับโทยามะ','ประมาณ 20 นาที'],['Shinkansen back to Toyama','About 20 min'],'金沢駅'],
+['18:00','eat','sushitama',['ซูชิสายพาน Sushitama ในสถานีโทยามะ','ลงชินคันเซ็นแล้วเดินไปได้เลย · ลอง Kagayaki Seven (7 ชิ้นตามฤดู) โนโดกุโระย่างไฟ บุริ กุ้งขาว · วันหยุดคิวยาว ถ้ารอนานไปร้านสำรอง Toyama-zushi หน้าสถานี เดิน ~3 นาที'],['Conveyor sushi: Sushitama, in Toyama Station','Walk straight over from the shinkansen · try the Kagayaki Seven (7 seasonal pieces), seared nodoguro, buri, white shrimp · holiday queues; backup: Toyama-zushi by the station, ~3 min walk'],'すし玉 富山駅店'],
+],tip:['วันนี้วันหยุดราชการ (Coming of Age Day) คนเยอะ อาจเห็นคนใส่กิโมโนฉลองบรรลุนิติภาวะ · พิพิธภัณฑ์ 21st Century เปิดเพราะเป็นวันหยุด (ปกติปิดวันจันทร์ ปีนี้ไปปิดอังคาร 12 แทน) · เริ่มจากสวนก่อนแล้วค่อยไปตลาด','Public holiday (Coming of Age Day): busy, and you may see people in kimono celebrating · the 21st Century Museum is open because it’s a holiday (normally closed Mondays; it closes Tue 12 instead) · garden first, then the market.']},
+{d:'2027-01-12',sc:'crab',th:'ทาคาโอกะ + ปูแดง',en:'Takaoka and red snow crab',stay:['Hotel Vischio Toyama · คืนที่ 4 จาก 4','Hotel Vischio Toyama · night 4 of 4'],items:[
+['7:00','eat','ashigaru',['มื้อเช้า Ashigaru Onigiri','รถรางจากสถานี ~10 นาที · เซ็ตเริ่ม ~¥1,500'],['Breakfast: Ashigaru Onigiri','Tram ~10 min from the station · sets from ~¥1,500'],'足軽おにぎり'],
+['8:45','move','toyst',['รถไฟไปทาคาโอกะ','Ainokaze ~20 นาที'],['Train to Takaoka','Ainokaze, ~20 min'],'あいの風とやま鉄道'],
+['9:15','do','zuiryuji',['วัดซุยริวจิ','วัดเซนสมบัติชาติ เดินจากสถานีทาคาโอกะ ~10 นาที · ¥500 · ช่วงนี้ปิด 16:00'],['Zuiryu-ji Temple','National Treasure Zen temple, ~10 min walk from Takaoka Station · ¥500 · closes 16:00 this season'],'瑞龍寺'],
+['10:15','do','daibutsu',['พระใหญ่ทาคาโอกะ','หนึ่งในสามพระใหญ่ของญี่ปุ่น'],['Takaoka Great Buddha','One of Japan’s three great Buddhas'],'高岡大仏'],
+['10:45','do','kanaya',['ย่าน Kanaya-machi','ถนนปูแผ่นทองแดง บ้านช่างหล่อโลหะเก่า'],['Kanaya-machi','Copper-tiled street of old metal casters'],'金屋町'],
+['12:00','eat','kanigoya',['ปูแดงต้มที่ Kanigoya','ปูเบนิซูไวต้ม ¥3,500 ต่อตัว'],['Red crab at Kanigoya','Boiled beni-zuwai crab, ¥3,500 each'],'かに小屋',1],
+['12:30','do','kanigoya',['ชมประมูลปู','ตลาด Kittokito · จองรอบล่วงหน้า'],['Crab auction tour','Kittokito Market · book a slot ahead'],'きっときと市場',1],
+['13:30','do','uchikawa',['เดินเล่นคลอง Uchikawa','หมู่บ้านชาวประมง เรือจอดริมคลอง สะพานสวย'],['Uchikawa Canal walk','Fishing boats, canal houses, pretty bridges'],'内川'],
+['~15:30','move','toyst',['กลับโทยามะ','แท็กซี่ไปสถานีทาคาโอกะ แล้ว Ainokaze'],['Back to Toyama','Taxi to Takaoka Station, then Ainokaze'],'高岡駅'],
+['15:50','do','cityhall',['จุดชมวิวศาลาว่าการโทยามะ','สูง 70 ม. เข้าฟรี วันธรรมดาเปิดถึง 18:00 · ฟ้าใสเห็นทาเตยามะ'],['Toyama City Hall Observation Tower','70 m up, free, weekdays to 18:00 · Tateyama on a clear day'],'富山市役所展望塔'],
+['17:00','do','kansui',['สวน Fugan Canal Kansui','สตาร์บัคส์วิวสวย ฟ้าใสเห็นทาเตยามะ ค่ำเปิดไฟ'],['Fugan Canal Kansui Park','Scenic Starbucks; lights come on at dusk'],'富岩運河環水公園'],
+['19:00','eat','shiroebi',['Shiroebi-tei ในสถานี','ข้าวหน้าเทมปุระกุ้งขาว อาหารประจำโทยามะ'],['Shiroebi-tei','White-shrimp tempura bowl, Toyama’s signature'],'白えび亭']
+],tip:['คืนสุดท้ายที่โทยามะ เก็บกระเป๋าคืนนี้ พรุ่งนี้ออก 8:00','Last night in Toyama: pack tonight, out the door at 8:00 tomorrow.']},
+{d:'2027-01-13',sc:'ski',th:'ขึ้นเขาฮาคุบะ สกีวันแรก',en:'Up to Hakuba: first ski day',stay:['ฮาคุบะ · คืนที่ 1 จาก 2','Hakuba · night 1 of 2'],drive:1,items:[
+['8:00','eat','gen',['ซูชิเทราต์ Masunosushi Gen','ซื้อบนชานชาลาชินคันเซ็น กินบนรถ'],['Trout sushi: Masunosushi Gen','Buy on the platform, eat on board'],'ますのすし 源'],
+['8:10','move','nagst',['เช็กเอาต์ แล้วนั่งชินคันเซ็นไปนากาโนะ','คืนห้อง Hotel Vischio ก่อน 11:00 · ชินคันเซ็นประมาณ 1 ชม. · ¥7,240'],['Check out, shinkansen to Nagano','Hotel Vischio checkout by 11:00 · about 1 hr · ¥7,240'],'北陸新幹線'],
+['10:00','move','nagst',['รับรถ Ekirentacar สาขานากาโนะ','K Class · จ่ายที่สาขา ¥28,160 · พกพาสปอร์ต ใบขับขี่สากล 1949 + ใบขับขี่ไทย'],['Pick up car, Ekirentacar Nagano','K Class · pay ¥28,160 at the counter · passports, 1949 IDP + Thai licence'],'駅レンタカー 長野営業所'],
+['10:30','move','happo',['ขับไปฮาคุบะ','ประมาณ 1 ชม. 15 นาที ถ้าหิมะตกเผื่อเวลา 1.5 เท่า'],['Drive to Hakuba','About 1 hr 15 min; allow 1.5× in snow'],'白馬'],
+['12:00','eat','happo',['กลางวัน + เช่าชุดสกี','เช่าชุดและอุปกรณ์ทีเดียว 2 วัน'],['Lunch + ski rental','Rent clothes and gear once for both days'],'八方'],
+['13:15','ski','happo',['เรียนสกีส่วนตัว Evergreen','13:30–15:30 · ¥32,000 ต่อกลุ่ม · นัดฐานลิฟต์ Kokusai ก่อน 13:15'],['Private lesson, Evergreen','13:30–15:30 · ¥32,000 per group · meet at Kokusai lift by 13:15'],'エバーグリーン',1],
+['16:00','onsen','mimizuku',['ออนเซ็น Mimizuku no Yu','แช่หลังสกี วิวภูเขา'],['Mimizuku no Yu onsen','Post-ski soak with mountain views'],'みみずくの湯'],
+['18:30','eat','happohanten',['มื้อเย็น Happo Hanten','อาหารจีนสไตล์ญี่ปุ่น อบอุ่นท้อง'],['Dinner: Happo Hanten','Warming Japanese-Chinese plates'],'八方飯店']
+],tip:['ถนนขึ้นเขามีหิมะและน้ำแข็ง ขับช้า เว้นระยะเบรกยาวกว่าปกติ','Snow and ice on mountain roads: drive slowly and leave long braking gaps.']},
+{d:'2027-01-14',sc:'harbor',th:'ฮาคุบะเต็มวัน',en:'A full day in Hakuba',stay:['ฮาคุบะ · คืนที่ 2 จาก 2','Hakuba · night 2 of 2'],drive:1,items:[
+['10:00','ski','happo',['คลาสกลุ่ม Evergreen ช่วงเช้า','AM half day · ¥13,000 ต่อคน'],['Group lesson, Evergreen','Morning half day · ¥13,000 each'],'エバーグリーン',1],
+['13:00','eat','happo',['กลางวันในหมู่บ้าน Happo','พักขา เติมพลัง'],['Lunch in Happo village','Rest your legs, refuel'],'八方'],
+['14:00','do','harbor',['Hakuba Mountain Harbor','กอนโดลา Iwatake ขึ้นจุดชมวิวเทือกเขาแอลป์'],['Hakuba Mountain Harbor','Iwatake gondola to the Alps viewing deck'],'白馬マウンテンハーバー'],
+['16:30','onsen','happonoyu',['ออนเซ็น Happo no Yu','ใกล้ที่พัก เดินไปได้'],['Happo no Yu onsen','Walkable from the village'],'八方の湯'],
+['18:30','eat','denenshi',['มื้อเย็น Denenshi','คอร์สญี่ปุ่น ร้านเล็ก ต้องจอง'],['Dinner: Denenshi','Small Japanese course restaurant, book ahead'],'',1]
+],tip:['ลมแรงกอนโดลาอาจหยุดวิ่ง เช็กสถานะในเว็บรีสอร์ตก่อนออก','Strong wind can stop the gondola; check the resort’s lift status first.']},
+{d:'2027-01-15',sc:'monkey',th:'ลิงแช่ออนเซ็น Jigokudani',en:'Snow monkeys at Jigokudani',stay:['Sotetsu Fresa Inn นากาโนะ · 1 คืน','Sotetsu Fresa Inn Nagano · 1 night'],drive:1,items:[
+['8:30','move','jigoku',['เช็กเอาต์ ขับไป Jigokudani','ประมาณ 1.5–2 ชม. ทางภูเขามีหิมะ'],['Check out, drive to Jigokudani','About 1.5–2 hr on snowy roads'],'地獄谷'],
+['11:00','do','jigoku',['Jigokudani Monkey Park','เดินบนหิมะ ~30 นาทีจากลานจอด ใส่รองเท้ากันลื่น'],['Jigokudani Monkey Park','~30 min snowy walk from the car park; grippy shoes'],'地獄谷野猿公苑'],
+['14:00','move','nagst',['ขับกลับนากาโนะ','ประมาณ 45 นาที · เติมน้ำมันเต็มถังก่อนถึงร้านรถเช่า'],['Drive back to Nagano','About 45 min · fill the tank on the way'],'長野駅'],
+['15:00','move','nagst',['คืนรถ Ekirentacar นากาโนะ','คืนได้ถึง 17:00 แต่คืนเร็วจะไม่รีบ · เติมน้ำมันเต็มถังก่อนคืน'],['Return car, Ekirentacar Nagano','Due by 17:00, but no need to wait · fill the tank first'],'駅レンタカー 長野営業所'],
+['15:15','stay','fresa',['เช็กอิน Sotetsu Fresa Inn','ใกล้สถานีนากาโนะ ฝั่งทางออกวัดเซ็นโคจิ · ล็อบบี้อยู่ชั้น 5 ตึก Nacs Suehiro ที่มี Lawson ชั้นล่าง'],['Check in: Sotetsu Fresa Inn','Near Nagano Station, Zenko-ji exit · front desk on 5F of Nacs Suehiro, the building with Lawson downstairs'],'相鉄フレッサイン長野善光寺口'],
+['15:30','do',null,['พักผ่อน / เดินเล่นแถวสถานีนากาโนะ','ว่างถึงมื้อเย็น · ห้าง MIDORI ในสถานีมีของฝากชินชูและร้านคาเฟ่'],['Rest or wander around Nagano Station','Free until dinner · MIDORI in the station has Shinshu souvenirs and cafés'],'長野駅'],
+['18:00','eat','soba',['มื้อเย็นโซบะชินชู','ใกล้สถานีนากาโนะ'],['Dinner: Shinshu soba','Near Nagano Station'],'信州そば']
+],tip:['ทางเดินเข้าสวนลิงเป็นน้ำแข็ง พกตะปูรองเท้าแบบสวมไปด้วยจะสบายขึ้น','The monkey-park trail is icy; slip-on shoe spikes help a lot.']},
+{d:'2027-01-16',sc:'train',th:'รถไฟ Setsugekka',en:'Setsugekka day',stay:['Yaesu Terminal Hotel โตเกียว · 1 คืน','Yaesu Terminal Hotel, Tokyo · 1 night'],items:[
+['9:15','move','nagst',['Hakutaka 553 ไป Joetsu-Myoko','ถึง 9:54 · ~¥3,000'],['Hakutaka 553 to Joetsu-Myoko','Arrive 9:54 · ~¥3,000'],'はくたか553号'],
+['9:45','move',null,['เช็กอินออนไลน์ TG641 เปิดแล้ว','ทำในแอป Thai Airways บนรถไฟ · เลือกที่นั่งคู่ เซฟ boarding pass'],['Online check-in for TG641 opens','Do it in the Thai Airways app on the train · pick seats together, save the boarding pass'],'オンラインチェックイン'],
+['10:57','do','joetsu',['ขึ้นรถไฟ Setsugekka · ตู้ 1 ที่นั่ง 6A, 7A','จองแล้ว · ชำระแล้ว ¥59,600 (2 คน) · สาย Joetsu-Myoko → Nihongi → Takada → Naoetsu → Tsutsuishi → Ichiburi → Itoigawa'],['Board the Setsugekka · Car 1, seats 6A & 7A','Booked · paid ¥59,600 for 2 · Joetsu-Myoko → Nihongi → Takada → Naoetsu → Tsutsuishi → Ichiburi → Itoigawa'],'雪月花 1号車 6A・7A'],
+['車内','eat',null,['มื้อกลางวันบนรถไฟ: Duo Cerezo','คอร์ส "Niigata Extravaganza, Jewel Box" กล่อง 3 ชั้น ญี่ปุ่น ตะวันตก จีน + ขนมหวาน 3 อย่างจาก REGINA SWEETS'],['Lunch on board: Duo Cerezo','"Niigata Extravaganza, Jewel Box" three-tier box, Japanese/Western/Chinese + three sweets by REGINA SWEETS'],'デュオ・セレッソ 宝石箱コース'],
+['14:30','move','itoigawa',['ถึง Itoigawa','ลงรถแล้วเดินไปชานชาลาชินคันเซ็น'],['Arrive Itoigawa','Walk over to the shinkansen'],'糸魚川駅'],
+['14:48','move','yaesu',['Hakutaka 566 กลับโตเกียว','ถึง 16:52 · ~¥11,210 · สำรอง Hakutaka 568 ออก 15:38'],['Hakutaka 566 to Tokyo','Arrive 16:52 · ~¥11,210 · backup Hakutaka 568 at 15:38'],'はくたか566号'],
+['17:10','stay','yaesu',['เช็กอิน Yaesu Terminal Hotel','ลงที่สถานีโตเกียว ออกทางฝั่ง Yaesu แล้วเดินไม่กี่นาที · ห้องดับเบิล เตียงใหญ่ 1 เตียง · เช็กอินได้ตั้งแต่ 14:00'],['Check in: Yaesu Terminal Hotel','Exit Tokyo Station on the Yaesu side, a few minutes on foot · double room, one big bed · check-in from 14:00'],'八重洲ターミナルホテル'],
+['17:30','move','yazawa',['JR Yamanote ไป Gotanda','จากสถานีโตเกียว ~20 นาที (ทางชินางาวะ) แล้วเดิน ~5 นาที'],['JR Yamanote Line to Gotanda','~20 min from Tokyo Station (via Shinagawa), then ~5 min on foot'],'五反田駅'],
+['18:00','eat','yazawa',['มื้อเย็น Meat Yazawa','แฮมเบิร์กวากิวดำ A5 เสิร์ฟมีเดียมแรร์บนกระทะร้อน + สเต็ก · เสาร์เปิด 16:00–22:30 (สั่งรอบสุดท้าย 21:30) · มื้อเย็นคิวยาว ไปให้ถึงก่อน 18:00 หรือจองออนไลน์ไว้'],['Dinner: Meat Yazawa','A5 kuroge wagyu hamburg served medium-rare on a hot plate, plus steak · Saturday 16:00–22:30 (last order 21:30) · dinner queues, so arrive by 18:00 or book online'],'ミート矢澤'],
+['~20:00','move','yaesu',['กลับโรงแรม','JR Yamanote กลับสถานีโตเกียว ~20 นาที · พรุ่งนี้รถบัสไปสนามบิน 6:30 นอนเร็วหน่อย'],['Back to the hotel','JR Yamanote back to Tokyo Station, ~20 min · airport bus at 6:30 tomorrow, so an early night'],'八重洲ターミナルホテル'],
+],tip:['อีเมลแจ้งจุดนัดพบและเวลาจะส่งมาราว 9 ม.ค. จาก yoyaku.setsugekka@echigo-tokimeki.co.jp (ตอนนั้นอยู่ญี่ปุ่นแล้ว เช็กโฟลเดอร์สแปมด้วย) · ถ้าหิมะตกหนักอาจเปลี่ยนเป็นรถบัสช่วงกลางทาง และไม่คืนเงิน','Meeting-point email arrives around 9 Jan from yoyaku.setsugekka@echigo-tokimeki.co.jp (check spam) · heavy snow can mean a bus transfer mid-route, with no refund.']},
+{d:'2027-01-17',sc:'home',th:'บินกลับบ้าน',en:'Fly home',stay:['กรุงเทพฯ','Bangkok'],items:[
+['~6:30','move','yaesubus',['เช็กเอาต์ แล้วขึ้นรถบัส TYO-NRT ไปนาริตะ','ขึ้นที่ท่ารถ Yaesu South ของสถานีโตเกียว · ถึง T1 ประมาณ 70 นาที · ¥1,500 จ่ายเงินสดหรือบัตร IC บนรถ · รถก่อน 6:00 อาจคิดราคาเช้ามืด'],['Check out, TYO-NRT bus to Narita','From the Yaesu South bus terminal at Tokyo Station · about 70 min to T1 · ¥1,500, cash or IC card on board · buses before 6:00 may charge the early-morning fare'],'エアポートバス東京・成田'],
+['~7:45','move','narita',['ถึงสนามบิน เช็กอิน','นาริตะ T1'],['At the airport, check in','Narita Terminal 1'],'成田空港'],
+['9:45','move','narita',['TG641 กลับกรุงเทพฯ','จบทริป ลาก่อนหิมะ'],['TG641 to Bangkok','Trip complete'],'TG641']
+],tip:['เช็กอินออนไลน์ไว้ก่อน และเผื่อเวลาลากกระเป๋าใหญ่ไปสถานี','Check in online and allow time to haul the big bags to the station.']}
+];
+DAYS.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+
+const DL=[
+['hak','2027-01-05T23:59:00+09:00',['ฮาคุบะ: เลือก 1 ใน 2 แล้วยกเลิกอีกที่','Grand Jam หรือ Glass House (IKYU) · ฟรีถึง 8 วันก่อนเช็กอิน · หลังจากนั้น Grand Jam 20% / Glass House 50%'],['Hakuba: keep 1 of 2, cancel the other','Grand Jam or Glass House (IKYU) · free until 8 days before check-in · then 20% (Grand Jam) / 50% (Glass House)'],['ตัดสินใจแล้ว','Decided']],
+['setsu','2027-01-05T15:00:00+09:00',['รถไฟ Setsugekka (16 ม.ค.)','ฟรีถึงวันที่ 11 นับย้อนจากวันก่อนขึ้นรถ · หลังจากนั้น 20% · ศูนย์จองรับสายวันธรรมดา 10:00–15:00 (025-543-8988)'],['Setsugekka train (16 Jan)','Free until the 11th day before the day prior to boarding · then 20% · centre answers weekdays 10:00–15:00 (025-543-8988)'],['เก็บไว้','Keeping it']],
+['visc','2027-01-06T23:59:00+09:00',['Hotel Vischio Toyama (9–13 ม.ค.)','Agoda · ตัดบัตร 5 ม.ค. · ตั้งแต่ 7 ม.ค. คืนเงิน 80% · ตั้งแต่ 8 ม.ค. ไม่คืน'],['Hotel Vischio Toyama (9–13 Jan)','Agoda · card charged 5 Jan · from 7 Jan 80% refund · from 8 Jan no refund'],['เก็บไว้','Keeping it']],
+['car','2027-01-06T23:59:00+09:00',['รถเช่า Ekirentacar (13–15 ม.ค.)','ฟรีถึง 7 วันก่อนรับรถ · หลังจากนั้น 20% (สูงสุด ¥6,600) · ยกเลิกทางเว็บ หรือโทร 026-227-8500'],['Ekirentacar (13–15 Jan)','Free until 7 days before pick-up · then 20% (max ¥6,600) · cancel online or call 026-227-8500'],['เก็บไว้','Keeping it']],
+['fresa','2027-01-12T23:59:00+09:00',['Sotetsu Fresa Inn Nagano (15–16 ม.ค.)','Agoda · ตัดบัตร 11 ม.ค. · ตั้งแต่ 13 ม.ค. เสีย 20% · ตั้งแต่ 14 ม.ค. 80%'],['Sotetsu Fresa Inn Nagano (15–16 Jan)','Agoda · card charged 11 Jan · from 13 Jan 20% fee · from 14 Jan 80%'],['เก็บไว้','Keeping it']],
+['yaesu','2027-01-15T23:59:00+09:00',['Yaesu Terminal Hotel (16–17 ม.ค.)','Trip.com · จ่ายแล้ว · ยกเลิกฟรีก่อนเวลานี้ (เวลาโรงแรม)'],['Yaesu Terminal Hotel (16–17 Jan)','Trip.com · prepaid · free cancellation before this time (hotel time)'],['เก็บไว้','Keeping it']]
+];
+const TODO=[
+['ci',['เช็กอินออนไลน์ 24 ชม. ล่วงหน้า (แอป Thai Airways)','TG676: เปิด 8 ม.ค. 07:45 (ไทย) · TG641: เปิด 16 ม.ค. 09:45 ญี่ปุ่น / 07:45 ไทย · เลือกที่นั่งคู่ เซฟ boarding pass'],['Online check-in 24 h ahead (Thai Airways app)','TG676: opens 8 Jan 07:45 BKK · TG641: opens 16 Jan 09:45 JST / 07:45 BKK · pick seats together, save boarding passes']],
+['setsu',['Setsugekka จองแล้ว','ตู้ 1 ที่นั่ง 6A, 7A · ชำระแล้ว ¥59,600'],['Setsugekka booked','Car 1, seats 6A & 7A · paid ¥59,600'],1],
+['car',['รถเช่า: จองแล้ว','เหลือ: ยืนยันกับสาขาว่ารถมียางหิมะ + 4WD · ใบขับขี่สากล 1949'],['Rental car booked','Still to do: confirm snow tyres + 4WD with the office · 1949 IDP'],1],
+['ski',['เรียนสกี Evergreen 2 คลาส','13 ม.ค. ส่วนตัวบ่าย · 14 ม.ค. กลุ่มเช้า'],['Evergreen ski lessons ×2','13 Jan private PM · 14 Jan group AM']],
+['crab',['Kanigoya ปูแดง + ประมูล 12 ม.ค.','จองรอบชมประมูลที่เว็บตลาด Kittokito'],['Kanigoya crab + auction, 12 Jan','Book the auction slot on the Kittokito site']],
+['denen',['Denenshi มื้อเย็น 14 ม.ค.','ร้านเล็ก เต็มเร็วช่วงไฮซีซั่น'],['Denenshi dinner, 14 Jan','Small, fills up in ski season']],
+['hotel',['โรงแรม: เหลือตัดสินใจฮาคุบะ','จองแล้ว: โทยามะ (Vischio) · นากาโนะ (Fresa Inn) · โตเกียว (Yaesu Terminal) · ฮาคุบะ: เลือก 1 จาก 2 แล้วยกเลิกอีกที่ภายใน 5 ม.ค.'],['Hotels: only Hakuba to settle','Booked: Toyama (Vischio) · Nagano (Fresa Inn) · Tokyo (Yaesu Terminal) · Hakuba: keep 1 of 2, cancel the other by 5 Jan']],
+['kaga',['ที่นั่ง Kagayaki 9 ม.ค.','โตเกียว → โทยามะ ช่วงเย็น'],['Kagayaki seats, 9 Jan','Tokyo → Toyama, evening']],
+['esim',['eSIM + ประกันเดินทาง','ครอบคลุมสกีด้วย'],['eSIM + travel insurance','Make sure skiing is covered']]
+];
+
+/* ---------- text ---------- */
+const T={
+home:['หน้าแรก','HOME'],days:['วัน','DAYS'],places:['สถานที่','PLACES'],sos:['ฉุกเฉิน','SOS'],
+hi:['คอนนิจิวะ, Oh & Beau!','Konnichiwa, Oh & Beau!'],toGo:['วันก่อนบิน','days to take-off'],firstUp:['เริ่มแรก','FIRST UP'],
+seeDay:['ดู Day 0','See Day 0'],seeToday:['ดูแผนวันนี้','Open today’s plan'],today:['วันนี้','TODAY'],done:['จบทริปแล้ว ขอบคุณหิมะ!','Trip complete. Arigato, snow!'],
+book:['ต้องจองก่อนไป','Book before you go'],daysSub:['Day 0–9 · 9–17 ม.ค.','Day 0–9 · 9–17 Jan'],placesSub:[' จุดบนแผนที่',' saved places on a map'],
+map:['แผนที่','Map'],nav:['นำทาง','Navigate'],open:['เปิดใน Maps (ดูรูป)','Open in Maps (photos)'],
+all:['ทั้งหมด','All'],eat:['กิน','Eat'],do:['เที่ยว','Sights'],onsen:['ออนเซ็น','Onsen'],ski:['สกี','Ski'],move:['เดินทาง','Transit'],stay:['ที่พัก','Stay'],
+short:['ที่เล็งไว้','Shortlist'],nothing:['ยังไม่ได้กดหัวใจที่ไหนเลย','No hearts yet'],approx:['ตำแหน่งโดยประมาณ · เปิด Maps เพื่อนำทาง','Pins approximate · open Maps to navigate'],
+tipT:['เคล็ดลับ','TIP'],bookT:['ต้องจอง','BOOK'],dayW:['วันที่','DAY'],sleep:['นอนที่','Sleep'],
+sosH:['เบอร์ฉุกเฉินในญี่ปุ่น','Emergency numbers in Japan'],police:['ตำรวจ','Police'],amb:['รถพยาบาล · ดับเพลิง','Ambulance · Fire'],
+help:['สายช่วยเหลือ','Help lines'],phr:['ประโยคโชว์คนญี่ปุ่น','Show-to-staff phrases'],phrSub:['แตะเพื่อขยายเต็มจอ','Tap to show full screen'],
+mine:['ข้อมูลการจองของเรา','Our booking details'],mineSub:['บันทึกไว้ในเครื่องนี้เท่านั้น','Saved on this device only'],
+flight:['เที่ยวบิน','Flights']
+};
+const t=k=>T[k][L==='th'?0:1];
+const pick=(th,en)=>L==='th'?th:en;
+
+/* ---------- pixel icons ---------- */
+const BM={
+do:['...#...','..###..','#######','.#####.','..###..','.##.##.','##...##'],
+eat:['#.#.#..','.#.#.#.','#######','#######','.#####.','..###..','.#####.'],
+move:['.#####.','#######','#.#.#.#','#######','#######','.#####.','#.....#'],
+onsen:['.#.#.#.','#.#.#..','.#.#.#.','.......','#.....#','#######','.#####.'],
+ski:['..##...','..##...','.####..','#.##.#.','..##...','.#..#..','#######'],
+stay:['...#...','..###..','.#####.','#######','.#...#.','.#.#.#.','.#####.']
+};
+const CATC={do:'#2b4a8a',eat:'#d6334a',move:'#5b6b8a',onsen:'#1f8a8a',ski:'#2c7fd0',stay:'#8a5a2b'};
+const VICON={
+do:c=>`<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/>`,
+eat:c=>`<path d="M13.2 2.2l1.6.6-3 7.6-1.6-.6zM17.4 3l1.5.8-4 6.8-1.5-.8zM3 11h18a9 8 0 0 1-18 0zM8 19.5h8V22H8z"/>`,
+move:c=>`<path fill-rule="evenodd" d="M7 2.5h10a3 3 0 0 1 3 3V15a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5.5a3 3 0 0 1 3-3zM7 5.5V10h10V5.5zM8.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM7.5 18.5L5 22h2.6l2-3.5zm9 0L19 22h-2.6l-2-3.5z"/>`,
+onsen:c=>`<path d="M3 14h18a9 7 0 0 1-18 0z"/><path d="M8 11.5c-2.2-2.2 2.2-3.3 0-6M12 11.5c-2.2-2.2 2.2-3.3 0-6M16 11.5c-2.2-2.2 2.2-3.3 0-6" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`,
+ski:c=>`<circle cx="15.5" cy="4" r="2.4"/><path d="M13 7.2l-4.2 3 1.4 1.4 2.4-1.6.9 3.1-3.3 4.2 1.6 1.2 3.9-4.8-.9-3.6 2 1.4h3.1v-1.9h-2.5L15.2 7z"/><path d="M3 18.5l17.5 3.3" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/>`,
+stay:c=>`<path d="M12 2.8l9.2 8.2h-3v9.5h-4.7v-6h-3v6H5.8V11h-3z"/>`
+};
+function icon(k,col,cls='ic'){const c=col||'currentColor';return `<svg class="${cls}" viewBox="0 0 24 24" fill="${c}" aria-hidden="true">${(VICON[k]||VICON.do)(c)}</svg>`}
+
+const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>';
+const HEART_O='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M12 20s-7-4.3-8.9-8.6C1.7 8.3 3.6 5 6.8 5c1.9 0 3.4 1.2 5.2 3.2C13.8 6.2 15.3 5 17.2 5c3.2 0 5.1 3.3 3.7 6.4C19 15.7 12 20 12 20z"/></svg>';
+
+/* ---------- pixel scene engine (160x90) ---------- */
+let seed=1;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const R=(x,X,Y,W,H,C)=>{x.fillStyle=C;x.fillRect(Math.round(X),Math.round(Y),Math.max(1,Math.round(W)),Math.max(1,Math.round(H)))};
+const sky=(x,cols,h)=>{const n=cols.length;cols.forEach((c,i)=>R(x,0,i*h/n,160,h/n+1,c))};
+const cloud=(x,X,Y,w,c='#fff',s='#d3e1f4')=>{R(x,X+3,Y,w-6,2,c);R(x,X,Y+2,w,3,c);R(x,X+2,Y+5,w-4,1,s)};
+function mtn(x,cx,by,h,w,col,sh,snow='#fff',sf=.36){for(let r=0;r<h;r++){const y=by-h+r,hw=Math.max(1,(r+1)/h*w/2);R(x,cx-hw,y,hw,1,col);R(x,cx,y,hw,1,sh);if(r<h*sf){const j=r>h*sf-3?((r+cx)%2?.55:.85):1;R(x,cx-hw*j,y,hw*j,1,snow);R(x,cx,y,hw*j*.7,1,'#cddcf0')}}}
+function range(x,by,pk,col,sh){pk.forEach(p=>mtn(x,p[0],by,p[1],p[2],col,sh))}
+function sea(x,y0,y1,c1,c2){R(x,0,y0,160,y1-y0,c1);for(let y=y0+1;y<y1;y+=2)for(let i=0;i<4;i++)R(x,rnd()*160,y,3+rnd()*7,1,c2)}
+function ground(x,y0){R(x,0,y0,160,90-y0,'#f6f9ff');for(let i=0;i<14;i++)R(x,rnd()*160,y0+2+rnd()*(86-y0),6+rnd()*14,1,'#dce7f6')}
+function snowfall(x,n){for(let i=0;i<n;i++){const s=rnd()<.25?2:1;R(x,rnd()*160,rnd()*90,s,s,'#ffffff')}}
+function pine(x,X,by,h){R(x,X-1,by-3,3,3,'#6b4a33');for(let t=0;t<3;t++){const top=by-h+t*h/3.4,hh=h/2.4;for(let r=0;r<hh;r++){const hw=(r+1)/hh*(h/4+t*2);R(x,X-hw,top+r,hw*2,1,'#2f5d4a');if(r<2)R(x,X-hw,top+r,hw*2,1,'#fff')}}}
+function spr(x,rows,pal,X,Y,s=2){Y-=(rows.length-17)*s;rows.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch!=='.')R(x,X+i*s,Y+j*s,s,s,pal[ch])}))}
+const PA=["....HHHHHH....", "...HHHHqHHHH..", "..HHHHHHHHHH..", "..hhhhhhhhhhhh", "..KKFFFFFFKK..", "..KFFFFFFFFK..", "..FKKFFFFKKF..", "..FEEFFFFEEF..", ".fFFFFFFFFFFf.", "..FFFFFFFFFF..", "...FFMMMMFF...", "....FFFFFF....", "..JJJNNNNJJJ..", ".JJXJJNNJJYJJ.", "FJYJJXJJYJJXJF", ".JJJYJJXJJYJJ.", "..JXJJJYJJJX..", "..PPPP..PPPP..", "..OOOO..OOOO.."];
+const PB=["....KKKKKK....", "...KKKkKKKKK..", "..KKkKKKKKKKK.", "..KKKKFFFFKKK.", ".KKKFFFFFFFKK.", ".KKFKKFFKKFKK.", ".KKFEEFFEEFKK.", ".KGFCFFFFCFGK.", ".KKFFFMMFFFKK.", ".KKKFFFFFFKKK.", ".KKJJXFFXJJKK.", ".KJXJJJJYJXJK.", "FKJJJXJYJJJJKF", ".KJXJJYJJXJJK.", "..JJJYJXJJJJ..", "..JXYJJJJXJJ..", "..PPPP..PPPP..", "..PPPP..PPPP..", "..OOOO..OOOO.."];
+const HIM=["......HHHHHHH.......", "....HHHHHHHHHHH.....", "...HHHHHHqqHHHHH....", "...HHHHHHqqHHHHH....", "...hhhhhhhhhhhhhhh..", "...KKFFFFFFFFFFK....", "...KFKKFFFFFKKFF....", "...FFFFFFFFFFFFF....", "...FFFEFFFFFFEFF....", "..fFFEFEFFfFEFEFf...", "..fFFFFFFFfFFFFFf...", "...FFFFFFFFFFFFF....", "...FFFFMFFFFMFFF....", "....FFFFMMMMFFF.....", ".....fFFFFFFFf......", "....JJJNNNNNNJJJ....", "..JJXJJJNNNNJJYJJ...", ".JJYJJXJJNNJJXJJJJ..", ".JXJJJJYJJJJJJYJXJ..", "JJJJYJJJXJJJYJJJJJJ."];
+const HER=["......KKKKKKK.......", "....KKKkKKKKKKK.....", "...KKkKKKKKKKKKK....", "...KkKKKKFFFFKKKK...", "..KKKKKFFFFFFFFKKK..", "..KKKFFFFFFFFFFFKK..", "..KKFFKKFFFFKKFFKK..", "..KKFFFEFFFFEFFFKK..", "..KGFFEFEFFEFEFFGK..", "..KKFCCFFFfFFCCFKK..", "..KKFFFMFFFFMFFFKK..", "..KKKFFFMMMMFFFKKK..", ".KKKKKFFFFFFFFKKKKK.", ".KKKKJJXFFFFXJJKKKK.", ".KKKJJJJXJJXJJJJKKK.", "KKKBJXJJJJJJJJYJBKKK", "KKKBJJJXJJJJJYJXBKKK", ".KKBXJJJJJXJYJJJBKK.", ".KKBJJXJJJJYJJXJBKK.", "..KBJJJJXJYJJJJJB..."];
+const palA={H:'#ecdfc2',h:'#cbbb95',q:'#5a4a3a',K:'#1d1a1a',F:'#e8b68c',f:'#cf9a72',E:'#1b1b1b',M:'#9a4a3a',J:'#3d5280',X:'#8ea3c8',Y:'#1f2b4a',N:'#1d2440',P:'#26283a',O:'#4a3a2e'};
+const palB={K:'#8a4a2e',k:'#b0663e',F:'#f2c6a4',f:'#dca787',E:'#1b1b1b',C:'#f0a0a0',M:'#c4505a',G:'#d9a640',J:'#f3cfe0',X:'#ffffff',Y:'#2b3a67',B:'#2a2a33',P:'#3a3448',O:'#5a3a2a'};
+const FOH=["................................", "................................", "..............oooo..............", "........ooooooHHhHooo...........", ".......oHHHHHHHHHHHHHoo.........", ".......oHHHHHHHqqqHHHHHo........", ".......oHHHHHHHqqqHHHHHHo.......", ".......oHHHHHHHqqqHHHHHHo.......", "......oHHHHHHHHHHHHHHHHHHo......", "......ohhhhhhhhhhhhhhhhhhhooo...", "......ohhhhhhhhhhhhhhhhhhhhhho..", "......ohhhhhhhhhhhhhhhhhhhhhho..", ".......oKKKKfffffffffKKKKoooo...", "......oFKKFFFFFFFFFFFFFKKFo.....", "......oFKKKKKFFFFFFKKKFKKFo.....", "......ofKKFFFFFFFFFFFFFKKFo.....", "......oFFFFEFFFFFFFFEFFFFFo.....", "......oFFFEFEFFFFFFEFEFFFFo.....", ".......oFFFFFFFFfFFFFFFFoo......", ".......oFFCFFFFfFFFFFCFFo.......", "........oFFFFMFFFFMFFFFo........", ".........oFFFFMMMMFFFFo.........", "..........oFFFFFFFFFFo..........", "...........ooFFFFFFoo...........", ".........oooooooooooooo.........", "......oooJJJJJNNNNJJJJJooo......", ".....oJJJJJJJJNNNNJJJJJJJJo.....", ".....oJJJYXXJJJNNJJJJJYJJJo.....", ".....oJJJYYJJJJNNJJXXJYJJJo.....", ".....oJXXYJJJJJNNJJYJJYJJJo.....", ".....oJYJYJJJXXNNJJJJJYJJJo.....", ".....oJJJYJJJYJNNJJJJXXJXXo.....", ".....oJJJYJJJJJNNJJJJYYJYJo.....", ".....oJXXYJJJJJNNXJJJJYJJJo.....", ".....oJYJYJJJJJNNJJJJJYJJJo.....", ".....oYYYYJXXJJNNJJJXXYYYYo.....", ".....oFFFYJYJJXNNJJJYJYFFFo.....", ".....oFFFJJJJJYNNJJJJJJFFFo.....", "......oooYYYYYYYYYYYYYYooo......", ".........ooPpPPooPpPPoo.........", "..........oPpPPooPpPPo..........", "..........oPpPPooPpPPo..........", "..........oPpPPooPpPPo..........", "..........oPpPPooPpPPo..........", "..........oPpPPooPpPPo..........", ".........oSSSSSooSSSSSo.........", ".........osssssoossssso.........", "..........ooooo..ooooo.........."];
+const FBE=["................................", "................................", ".............oooooo.............", "...........ooKKKKKKoo...........", ".........ooKKKKKKKKKKoo.........", "........oKKKKKkkKKkkKKKoo.......", ".......oKKKkkKKKKKKKKKKKKo......", "......oKKKKKKKKKKKKKKkKKKo......", ".....oKKKKKKKKKKKKKKKKKKKo......", "......oKKKkKKKKKKKKKKKKKKo......", "......oKKKKKKKKKKKKKKKKKKo......", "......oKKKKKKKKKKFFFFFFKKo......", ".....oKKKKFFFFFFFFFFFFFKKKo.....", ".....oKKKKFbbFFFFFFbbFFKKKo.....", "......oKKKFFFFFFFFFFFFFKKo......", "......oKKKFFEFFFFFFEFFFKKoo.....", "......oKKKFEFEFFFFEFEFFKKoFoo...", "......oKZKFFFFFFFFFFFFFKZFFFFo..", "......oKZKCCFFFFfFFFCCFKZFFFo...", "......oKKFFFFMFFFFFMFFFKKFFFo...", "......oKKKFFFFMMMMMFFFKKKFFFo...", "......oKKKKFFFFmmmFFFKKKJJJo....", "......oKKKKKFFFFFFFFKKKKJJJo....", "......oKKKKKKKKFFKKKKKKKJJJo....", "......oKKKKKKKKKKKKKKKKKwJJo....", "......oKKKDJJWWWWWWJYDJJJJJo....", "......oJKKDJJWWWWWWYJDJJJJJo....", "......oJKKDJJJJwXJYJJDJJJoo.....", "......oJKKDXJJJJJYJJJDJJJo......", "......oJKKDJJJJJYJJXJDooo.......", "......oJKKDJJJJYJJJJJDJo........", "......oJKKJJJJYXJJJJJJJo........", "......oJJJJJJYJJJJJJJJJo........", "......oJJJJJYJJwJJJJJJJo........", "......oFFFJYXJJJJJJJJJJo........", "......oFFFYJJJJJJJXJJJJo........", ".....oooYYJJJJJJJJJJJJJo........", "....ogggggJJJJXJJJJJXJJo........", "....oGGGGGJJJJJJJJJJJJJo........", "....oGGGGGJJJJJJJJJJJJJo........", "....oGGGGGwwwwwwwwwwwwwo........", ".....oooooooPPPooPPPooo.........", "..........oBBBBooBBBBo..........", "..........oBBBBooBBBBo..........", "..........oBBBBooBBBBo..........", "..........oBBBBooBBBBo..........", "..........obbbboobbbbo..........", "...........oooo..oooo..........."];
+const pFOH={"o": "#1d2a4a", "H": "#ecdfc2", "h": "#cbbb95", "q": "#5a4a3a", "K": "#1d1a1a", "F": "#e8b68c", "f": "#cf9a72", "E": "#1b1b1b", "M": "#9a4a3a", "C": "#e89a7e", "J": "#3d5280", "X": "#8ea3c8", "Y": "#1f2b4a", "N": "#1d2440", "P": "#2b2d3c", "p": "#3a3d52", "S": "#f2f2f2", "s": "#b9bfcc"};
+const pFBE={"o": "#1d2a4a", "K": "#8a4a2e", "k": "#b0663e", "F": "#f2c6a4", "f": "#dca787", "E": "#1b1b1b", "C": "#f0a0a0", "M": "#c4505a", "m": "#e48a8a", "J": "#f3cfe0", "X": "#ffffff", "W": "#ffffff", "w": "#d9a6bd", "Y": "#2b3a67", "G": "#2b3a67", "g": "#3d5288", "D": "#2a2a33", "P": "#3a3448", "B": "#6b4a33", "b": "#4a3224", "Z": "#e0b040"};
+function full(x,rows,pal,X,Y){rows.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch!=='.')R(x,X+i,Y+j,1,1,pal[ch])}))}
+const INK='#1d2a4a';
+function svgOH(vb){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb||'0 0 200 320'}" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<defs><clipPath id="ohT"><path d="M56 170Q58 150 80 146L120 146Q142 150 144 170L149 238Q100 250 51 238Z"/></clipPath>
+<clipPath id="ohA"><rect x="38" y="154" width="26" height="78" rx="13"/><rect x="136" y="154" width="26" height="78" rx="13"/></clipPath></defs>
+<ellipse cx="100" cy="308" rx="62" ry="8" fill="#000" opacity=".12" stroke="none"/>
+<rect x="70" y="232" width="27" height="62" rx="8" fill="#2b2d3c"/><rect x="103" y="232" width="27" height="62" rx="8" fill="#2b2d3c"/>
+<path d="M60 290Q60 282 70 282L96 282Q100 282 100 290L100 300L60 300Z" fill="#f4f4f4"/><path d="M100 290Q100 282 104 282L130 282Q140 282 140 290L140 300L100 300Z" fill="#f4f4f4"/>
+<path d="M60 300H100M100 300H140" stroke="#9aa3b5" stroke-width="4"/>
+<rect x="38" y="154" width="26" height="78" rx="13" fill="#3d5280"/>
+<g clip-path="url(#ohA)" stroke="none"><ellipse cx="46" cy="170" rx="8" ry="5" fill="#8ea3c8"/><ellipse cx="56" cy="196" rx="7" ry="6" fill="#26355a"/><ellipse cx="44" cy="214" rx="9" ry="5" fill="#6f86b3"/></g>
+<circle cx="51" cy="236" r="11" fill="#e9b48a"/>
+<g transform="rotate(-30 149 160)"><rect x="136" y="154" width="26" height="78" rx="13" fill="#3d5280"/><g clip-path="url(#ohA)" stroke="none"><ellipse cx="152" cy="176" rx="8" ry="6" fill="#26355a"/><ellipse cx="146" cy="204" rx="9" ry="5" fill="#8ea3c8"/><ellipse cx="156" cy="222" rx="6" ry="5" fill="#6f86b3"/></g><circle cx="149" cy="236" r="11" fill="#e9b48a"/></g>
+<path d="M56 170Q58 150 80 146L120 146Q142 150 144 170L149 238Q100 250 51 238Z" fill="#3d5280"/>
+<g clip-path="url(#ohT)" stroke="none"><ellipse cx="70" cy="168" rx="11" ry="6" fill="#8ea3c8"/><ellipse cx="128" cy="164" rx="9" ry="7" fill="#26355a"/><ellipse cx="78" cy="196" rx="8" ry="9" fill="#26355a"/><ellipse cx="124" cy="196" rx="12" ry="6" fill="#6f86b3"/><ellipse cx="66" cy="222" rx="10" ry="6" fill="#6f86b3"/><ellipse cx="134" cy="226" rx="9" ry="6" fill="#8ea3c8"/><ellipse cx="88" cy="226" rx="7" ry="5" fill="#8ea3c8"/><ellipse cx="114" cy="214" rx="6" ry="6" fill="#26355a"/></g>
+<path d="M56 170Q58 150 80 146L120 146Q142 150 144 170L149 238Q100 250 51 238Z" fill="none"/>
+<path d="M84 146L100 172L116 146Z" fill="#1d2440"/><path d="M100 172V242" stroke-width="3"/><path d="M84 146L94 160M116 146L106 160" stroke="#5a6f9c" stroke-width="3"/>
+<rect x="89" y="128" width="22" height="22" fill="#e2aa80"/>
+<ellipse cx="45" cy="100" rx="9" ry="12" fill="#e9b48a"/><ellipse cx="155" cy="100" rx="9" ry="12" fill="#e9b48a"/>
+<ellipse cx="100" cy="94" rx="55" ry="52" fill="#efbf98"/>
+<path d="M60 128Q100 150 140 128Q130 142 100 146Q70 142 60 128Z" fill="#e2aa80" stroke="none"/>
+<path d="M46 80Q46 104 54 112L56 82ZM154 80Q154 104 146 112L144 82Z" fill="#1d1a1a"/>
+<path d="M44 82Q44 24 100 22Q156 24 156 82Z" fill="#ecdfc2"/>
+<path d="M100 23V78M70 30Q62 50 60 80M130 30Q138 50 140 80" stroke="#cbbb95" stroke-width="2.5"/>
+<path d="M130 28Q156 40 156 82L140 82Q138 50 128 30Z" fill="#dccc9f" stroke="none"/>
+<circle cx="100" cy="23" r="5" fill="#dccc9f"/>
+<path d="M90 52Q100 44 110 52Q108 60 100 62Q92 60 90 52Z" fill="#5a4a3a" stroke-width="2"/><path d="M84 50L90 52M116 50L110 52" stroke="#5a4a3a" stroke-width="3"/>
+<path d="M40 82Q100 70 170 86Q176 96 160 98Q100 86 42 94Z" fill="#d9c9a4"/>
+<path d="M70 100Q78 96 88 98M112 98Q122 96 130 100" stroke="#1d1a1a" stroke-width="5.5"/>
+<path d="M70 113Q78 104 86 113M114 113Q122 104 130 113" stroke="#2a1d17" stroke-width="4"/>
+<path d="M98 116Q102 122 98 124" stroke="#c98d66" stroke-width="3"/>
+<path d="M84 130Q100 148 116 130Z" fill="#9a4a3a" stroke-width="3"/><path d="M87 131H113L111 135H89Z" fill="#fff" stroke="none"/>
+<ellipse cx="66" cy="124" rx="8" ry="5" fill="#e8907a" opacity=".45" stroke="none"/><ellipse cx="134" cy="124" rx="8" ry="5" fill="#e8907a" opacity=".45" stroke="none"/>
+</svg>`}
+function svgBE(vb){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb||'0 0 200 320'}" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<defs><pattern id="emb" width="16" height="16" patternUnits="userSpaceOnUse"><g fill="#fff" stroke="none"><circle cx="8" cy="5" r="1.8"/><circle cx="5" cy="8" r="1.8"/><circle cx="11" cy="8" r="1.8"/><circle cx="8" cy="11" r="1.8"/></g><circle cx="8" cy="8" r="1.2" fill="#e7a9c3" stroke="none"/></pattern></defs>
+<ellipse cx="100" cy="308" rx="60" ry="8" fill="#000" opacity=".12" stroke="none"/>
+<path d="M40 96Q36 28 100 24Q164 28 160 96L168 206Q150 220 130 210L130 150L70 150L70 210Q50 220 32 206Z" fill="#8a4a2e"/>
+<rect x="74" y="250" width="23" height="40" rx="6" fill="#3a3448"/><rect x="103" y="250" width="23" height="40" rx="6" fill="#3a3448"/>
+<path d="M68 280Q68 272 76 272L96 272Q100 272 100 280L100 302L68 302Z" fill="#6b4a33"/><path d="M100 280Q100 272 104 272L124 272Q132 272 132 280L132 302L100 302Z" fill="#6b4a33"/>
+<g transform="rotate(30 52 165)"><rect x="40" y="158" width="24" height="70" rx="12" fill="#f3cfe0"/><rect x="40" y="158" width="24" height="70" rx="12" fill="url(#emb)" stroke="none"/>
+<circle cx="52" cy="232" r="11" fill="#f2c6a4"/><path d="M45 236Q52 242 59 236" fill="none" stroke-width="2.5" opacity=".5"/></g>
+<rect x="136" y="158" width="24" height="70" rx="12" fill="#f3cfe0"/><rect x="136" y="158" width="24" height="70" rx="12" fill="url(#emb)" stroke="none"/>
+<circle cx="148" cy="232" r="11" fill="#f2c6a4"/>
+<path d="M58 168Q60 148 82 146L118 146Q140 148 142 168L154 260Q100 276 46 260Z" fill="#f3cfe0"/>
+<path d="M58 168Q60 148 82 146L118 146Q140 148 142 168L154 260Q100 276 46 260Z" fill="url(#emb)" stroke="none"/>
+<path d="M58 168Q60 148 82 146L118 146Q140 148 142 168L154 260Q100 276 46 260Z" fill="none"/>
+<path d="M100 166V266" stroke="#d9a6bd" stroke-width="3"/><g fill="#fff" stroke="#d9a6bd" stroke-width="2"><circle cx="100" cy="186" r="3.5"/><circle cx="100" cy="210" r="3.5"/><circle cx="100" cy="234" r="3.5"/></g>
+<path d="M82 146L100 166L92 172L74 152ZM118 146L100 166L108 172L126 152Z" fill="#fff" stroke-width="2.5"/>
+<path d="M76 150V204M124 150V204" stroke="#2a2a33" stroke-width="8"/>
+<path d="M126 152L66 238" stroke="#2b3a67" stroke-width="7"/>
+<rect x="34" y="226" width="38" height="32" rx="7" fill="#2b3a67"/><path d="M34 238Q53 246 72 238" fill="none" stroke="#3d5288" stroke-width="3"/>
+<path d="M58 106Q52 150 62 176L76 178Q66 140 70 110ZM142 106Q148 150 138 176L124 178Q134 140 130 110Z" fill="#8a4a2e"/>
+<rect x="90" y="128" width="20" height="22" fill="#e6b391"/>
+<ellipse cx="100" cy="94" rx="49" ry="50" fill="#f6cfae"/>
+<path d="M52 96Q48 36 100 34Q154 36 150 92Q138 62 104 60Q86 72 62 74Q56 84 54 100Z" fill="#8a4a2e"/>
+<path d="M66 50Q84 40 104 42M118 44Q134 50 142 66M76 64Q90 58 100 50" stroke="#b0663e" stroke-width="3" fill="none"/>
+<path d="M50 96Q46 128 58 150L64 112ZM150 92Q154 128 142 150L136 110Z" fill="#8a4a2e"/>
+<circle cx="54" cy="120" r="4" fill="#e0b040" stroke-width="2"/><circle cx="146" cy="120" r="4" fill="#e0b040" stroke-width="2"/>
+<path d="M72 96Q80 92 88 95M112 95Q120 92 128 96" stroke="#7a4a33" stroke-width="3.5"/>
+<path d="M70 110Q79 101 88 110M112 110Q121 101 130 110" stroke="#2a1d17" stroke-width="4"/><path d="M68 106L70 110M132 106L130 110" stroke="#2a1d17" stroke-width="3"/>
+<ellipse cx="68" cy="122" rx="9" ry="5.5" fill="#f19a9a" opacity=".6" stroke="none"/><ellipse cx="132" cy="122" rx="9" ry="5.5" fill="#f19a9a" opacity=".6" stroke="none"/>
+<path d="M99 116Q102 120 99 122" stroke="#d89a80" stroke-width="2.5"/>
+<path d="M86 128Q100 146 114 128Z" fill="#c4505a" stroke-width="3"/><path d="M89 129H111L109 133H91Z" fill="#fff" stroke="none"/>
+</svg>`}
+
+/* ---------- smooth cartoon scenes (320x180) ---------- */
+const VI='#1d2a4a';
+function charAt(fn,x,y,h,vb){const w=vb?h:h*200/320;return fn(vb).replace('<svg ',`<svg x="${x}" y="${y}" width="${w}" height="${h}" `)}
+const pairAt=(x,y,h)=>charAt(svgOH,x,y,h)+charAt(svgBE,x+h*170/320,y,h);
+function svgPair(){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 370 320">${svgOH().replace('<svg ','<svg x="0" y="0" width="200" height="320" ')}${svgBE().replace('<svg ','<svg x="170" y="0" width="200" height="320" ')}</svg>`}
+const faceAt=(fn,x,y,s)=>charAt(fn,x,y,s,fn===svgOH?'30 20 140 140':'28 22 144 144');
+function vgrad(id,stops){return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops.map((c,i)=>`<stop offset="${i/(stops.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>`}
+function vsky(id,stops,h=180){return `<defs>${vgrad(id,stops)}</defs><rect width="320" height="${h}" fill="url(#${id})"/>`}
+function vcloud(x,y,s=1,c='#fff'){return `<g transform="translate(${x},${y}) scale(${s})" fill="${c}"><ellipse cx="0" cy="8" rx="26" ry="9"/><circle cx="-8" cy="2" r="10"/><circle cx="8" cy="-1" r="13"/></g>`}
+function vmtn(pk,base,col,shade,snow=1){return pk.map(([cx,h,w])=>{const t=base-h,l=cx-w/2,r=cx+w/2;
+ let s=`<path d="M${l} ${base}L${cx} ${t}L${r} ${base}Z" fill="${col}"/><path d="M${cx} ${t}L${r} ${base}L${cx+w*.08} ${base}Z" fill="${shade}"/>`;
+ if(snow){const k=.34,sl=cx-w/2*k,sr=cx+w/2*k,sy=t+h*k;s+=`<path d="M${cx} ${t}L${sr} ${sy}L${cx+w*.07} ${sy-4}L${cx} ${sy+3}L${cx-w*.08} ${sy-3}L${sl} ${sy}Z" fill="#fff"/>`}
+ return s}).join('')}
+function vsea(y0,y1,a='#4f93e0',b='#2f6fc4'){let s=`<defs>${vgrad('sea'+y0,[a,b])}</defs><rect y="${y0}" width="320" height="${y1-y0}" fill="url(#sea${y0})"/>`;
+ for(let i=0;i<9;i++){const y=y0+4+((i*7)%(y1-y0-6)),x=(i*53)%300;s+=`<path d="M${x} ${y}q6 -3 12 0t12 0" stroke="#bfe0ff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>`}return s}
+function vsnow(y){return `<path d="M0 ${y+6}Q60 ${y-6} 130 ${y+2}T320 ${y}V180H0Z" fill="#f4f8ff"/><path d="M0 ${y+30}Q90 ${y+18} 180 ${y+28}T320 ${y+24}V180H0Z" fill="#e3ecf8"/>`}
+function vpine(x,by,h){const w=h*.62;let s=`<rect x="${x-3}" y="${by-8}" width="6" height="9" rx="2" fill="#7a5236"/>`;
+ for(let i=0;i<3;i++){const t=by-h+i*h*.26,bw=w*(.55+i*.22),bb=t+h*.42;s+=`<path d="M${x} ${t}Q${x+bw*.2} ${bb-6} ${x+bw/2} ${bb}H${x-bw/2}Q${x-bw*.2} ${bb-6} ${x} ${t}Z" fill="#2f6b55"/><path d="M${x} ${t}Q${x+bw*.12} ${t+h*.12} ${x+bw*.25} ${t+h*.2}Q${x} ${t+h*.15} ${x-bw*.25} ${t+h*.2}Q${x-bw*.12} ${t+h*.12} ${x} ${t}Z" fill="#fff"/>`}return s}
+function vflakes(n,seed=3){let s='',k=seed;const r=()=>(k=(k*16807)%2147483647)/2147483647;for(let i=0;i<n;i++)s+=`<circle cx="${(r()*320).toFixed(1)}" cy="${(r()*180).toFixed(1)}" r="${(1+r()*1.6).toFixed(1)}" fill="#fff" opacity=".9"/>`;return s}
+function vtorii(x,y,s=1){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-22" y="-4" width="44" height="6" rx="3" fill="#d6334a"/><rect x="-18" y="5" width="36" height="4" rx="2" fill="#d6334a"/><rect x="-14" y="0" width="5" height="36" rx="2" fill="#c42b40"/><rect x="9" y="0" width="5" height="36" rx="2" fill="#c42b40"/><path d="M-24 -6Q0 -10 24 -6" stroke="#3a2a2a" stroke-width="3" fill="none" stroke-linecap="round"/></g>`}
+function vplane(x,y,s=1,r=-8){return `<g transform="translate(${x},${y}) rotate(${r}) scale(${s})" stroke="${VI}" stroke-width="2" stroke-linejoin="round"><path d="M-6 -14L6 -14L16 0H-6Z" fill="#d6334a"/><rect x="-10" y="0" width="86" height="16" rx="8" fill="#fff"/><path d="M76 4Q90 8 76 14" fill="#fff"/><path d="M24 12L44 12L36 30H28Z" fill="#c9d4e6"/><g fill="#2b3a67" stroke="none">${[8,18,28,38,48,58,66].map(i=>`<circle cx="${i}" cy="6" r="2.2"/>`).join('')}</g><path d="M-10 10H74" stroke="#d6334a" stroke-width="2.5"/></g>`}
+function vshink(x,y,len,body,band,stripe,win,faces){let s=`<g stroke="${VI}" stroke-width="2.2" stroke-linejoin="round"><path d="M${x} ${y}H${x+len}Q${x+len+40} ${y+2} ${x+len+52} ${y+24}H${x}Z" fill="${body}"/><path d="M${x} ${y+15}H${x+len+44}" stroke="${band}" stroke-width="5"/><path d="M${x} ${y+19}H${x+len+48}" stroke="${stripe}" stroke-width="2"/><path d="M${x+len+14} ${y+4}Q${x+len+30} ${y+5} ${x+len+36} ${y+12}H${x+len+12}Z" fill="#2b3a67"/>`;
+ for(let i=6;i<len-8;i+=16)s+=`<rect x="${x+i}" y="${y+4}" width="11" height="8" rx="2" fill="${win}" stroke-width="1.5"/>`;
+ s+=`</g><path d="M${x-4} ${y+26}H${x+len+54}" stroke="#4a5466" stroke-width="3"/>`;
+ if(faces)s+=faceAt(svgOH,x+faces,y+1,15)+faceAt(svgBE,x+faces+16,y+1,15);return s}
+function vsetsu(x,y,len,faces){let s=`<g stroke="${VI}" stroke-width="2.2" stroke-linejoin="round"><path d="M${x} ${y}H${x+len}Q${x+len+18} ${y} ${x+len+22} ${y+14}V${y+30}H${x}Z" fill="#9e2433"/><path d="M${x} ${y+22}H${x+len+22}" stroke="#e0b24a" stroke-width="3"/>`;
+ for(let i=6;i<len;i+=34)s+=`<rect x="${x+i}" y="${y+4}" width="28" height="13" rx="3" fill="#d9ecff" stroke-width="1.6"/>`;
+ s+=`<rect x="${x+len+6}" y="${y+5}" width="12" height="10" rx="3" fill="#2b3a67" stroke-width="1.6"/><path d="M${x+60} ${y}V${y+30}M${x+124} ${y}V${y+30}" stroke-width="1.5"/></g>`;
+ if(faces)s+=faceAt(svgOH,x+faces,y+3,13)+faceAt(svgBE,x+faces+14,y+3,13);return s}
+function vcrab(x,y,s=1){return `<g transform="translate(${x},${y}) scale(${s})" stroke="${VI}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${[-1,1].map(d=>[0,1,2,3].map(i=>`<path d="M${d*14} ${4+i*3}Q${d*(28+i*3)} ${-2+i*5} ${d*(34+i*4)} ${12+i*4}" stroke="#d6442f" stroke-width="4" fill="none"/>`).join('')+`<path d="M${d*14} -2Q${d*22} -16 ${d*26} -22" stroke="#d6442f" stroke-width="5" fill="none"/><path d="M${d*20} -26Q${d*30} -34 ${d*34} -22Q${d*28} -20 ${d*26} -24Q${d*24} -18 ${d*20} -26Z" fill="#e0553e"/>`).join('')}<ellipse cx="0" cy="4" rx="22" ry="14" fill="#e0553e"/><ellipse cx="-6" cy="-1" rx="7" ry="4" fill="#f08a70" stroke="none"/><circle cx="-6" cy="-10" r="3" fill="#fff"/><circle cx="6" cy="-10" r="3" fill="#fff"/><circle cx="-6" cy="-10" r="1.3" fill="${VI}" stroke="none"/><circle cx="6" cy="-10" r="1.3" fill="${VI}" stroke="none"/></g>`}
+function vmonkey(x,y,s=1){return `<g transform="translate(${x},${y}) scale(${s})" stroke="${VI}" stroke-width="2" stroke-linejoin="round"><circle cx="0" cy="0" r="13" fill="#9a7a62"/><ellipse cx="0" cy="-12" rx="8" ry="3" fill="#fff" stroke="none"/><ellipse cx="0" cy="2" rx="8" ry="7" fill="#eda7a0"/><circle cx="-3" cy="0" r="1.4" fill="${VI}" stroke="none"/><circle cx="3" cy="0" r="1.4" fill="${VI}" stroke="none"/><path d="M-2 5Q0 6 2 5" fill="none"/></g>`}
+function vboat(x,y,s=1,c='#d6334a'){return `<g transform="translate(${x},${y}) scale(${s})" stroke="${VI}" stroke-width="2" stroke-linejoin="round"><path d="M-30 0H30L22 12H-24Z" fill="#fff"/><path d="M-30 0H30" stroke="${c}" stroke-width="4"/><rect x="-6" y="-14" width="16" height="14" rx="2" fill="#e8eef8"/><path d="M14 -24V0" /><path d="M14 -24L26 -14" stroke="#9aa3b5"/></g>`}
+const VS={
+hero(){return vsky('hs',['#b9a8f0','#d8bdf0','#f4cfdc'],110)+vcloud(40,26,.9)+vcloud(250,18,1.1)+vcloud(150,40,.6)+vmtn([[40,46,110],[110,62,130],[180,52,120],[252,66,140],[312,40,90]],104,'#6f86c8','#5a6fb5')+vsea(100,126)+vsnow(124)+vpine(28,168,62)+vpine(296,170,70)+vtorii(254,118,1)},
+depart(){let s=vsky('ds',['#3a3b86','#8a5aa0','#e07a8c','#f8b878'],130)+`<circle cx="250" cy="40" r="16" fill="#ffe6a8"/>`;
+ for(let i=0;i<14;i++){const h=24+((i*37)%40);s+=`<rect x="${i*24}" y="${100-h}" width="20" height="${h+30}" fill="#3d3a74"/>`;for(let w=0;w<3;w++)s+=`<rect x="${i*24+4+(w%2)*7}" y="${104-h+w*9}" width="4" height="4" fill="${(i+w)%3?'#ffd66b':'#56519a'}"/>`}
+ s+=`<path d="M150 118Q230 96 320 112V132H150Z" fill="#e6ebf4" stroke="${VI}" stroke-width="2"/>${[0,1,2,3,4,5,6].map(i=>`<rect x="${166+i*21}" y="${112}" width="12" height="16" rx="2" fill="#8fb4dc"/>`).join('')}`+vplane(178,46,.7,-14)
+ +`<rect y="128" width="320" height="52" fill="#5c6270"/><path d="M0 154H320" stroke="#f2f2f2" stroke-width="2.5" stroke-dasharray="16 14"/>`
+ +`<g stroke="${VI}" stroke-width="2"><path d="M28 140Q24 96 30 74" stroke="#8a5a3a" stroke-width="5" fill="none"/><g fill="#3f8a4a"><path d="M30 74Q10 66 2 80Q16 72 30 76Z"/><path d="M30 74Q50 64 60 78Q44 72 30 76Z"/><path d="M30 74Q22 56 8 56Q24 62 30 76Z"/><path d="M30 74Q40 54 54 56Q38 62 30 76Z"/></g></g>`
+ +`<g stroke="${VI}" stroke-width="2.2" stroke-linejoin="round"><path d="M44 164V148Q46 136 62 134H96Q110 136 114 148V164Z" fill="#f06aa6"/><rect x="66" y="128" width="26" height="6" rx="2" fill="#ffd33a"/><path d="M60 138H98L104 150H56Z" fill="#cfe6ff"/><circle cx="60" cy="166" r="8" fill="#333"/><circle cx="100" cy="166" r="8" fill="#333"/></g>`
+ +pairAt(150,64,106)+`<g stroke="${VI}" stroke-width="2.2"><rect x="246" y="134" width="22" height="34" rx="4" fill="#d6334a"/><path d="M252 134V126H262V134" fill="none"/><rect x="274" y="140" width="20" height="28" rx="4" fill="#2b3a67"/><path d="M279 140V133H289V140" fill="none"/></g>`;return s},
+night(){let s=vsky('ns',['#0f1638','#1d2a66','#2f3f8f'],130)+`<circle cx="270" cy="30" r="13" fill="#fff4c4"/><circle cx="276" cy="26" r="11" fill="#1a2560"/>`+vflakes(18,9).replace(/fill="#fff"/g,'fill="#fff7c2"');
+ s+=vmtn([[50,42,120],[140,58,140],[230,46,120],[310,38,90]],112,'#2e3d7a','#26346a')+vsnow(112);
+ for(let i=20;i<320;i+=70)s+=`<rect x="${i}" y="70" width="3" height="52" fill="#5a6478"/><ellipse cx="${i+1.5}" cy="70" rx="10" ry="3" fill="#ffe08a"/><path d="M${i-10} 72L${i-16} 120H${i+19}L${i+13} 72Z" fill="#ffe08a" opacity=".12"/>`;
+ s+=`<rect y="122" width="320" height="8" fill="#8a93a8"/>`+vshink(-10,96,250,'#f4f6fa','#3b8fd6','#b87333','#2b3a67',60)+vflakes(40,4);return s},
+kanazawa(){let s=vsky('ks',['#6fb0f2','#a6d3f7','#dceefd'],120)+vcloud(60,24)+vcloud(220,34,.8);
+ s+=`<g stroke="${VI}" stroke-width="2" stroke-linejoin="round"><rect x="196" y="78" width="124" height="48" fill="#7a4428"/>${[0,1,2,3,4,5,6,7,8,9,10].map(i=>`<path d="M${202+i*11} 84V124" stroke="#4a2814"/>`).join('')}<path d="M188 80L208 62H320V80Z" fill="#3a3a48"/><path d="M188 80L208 62H320" stroke="#fff" stroke-width="3" fill="none"/></g>`;
+ s+=vsnow(120)+`<ellipse cx="96" cy="150" rx="70" ry="14" fill="#7fb8e8" stroke="${VI}" stroke-width="2"/><ellipse cx="96" cy="148" rx="60" ry="9" fill="#a6d3f7"/>`;
+ s+=vpine(58,128,78)+`<path d="M58 44V128" stroke="#8a6a40" stroke-width="3"/>`+[-34,-24,-14,-4,6,16,26,36].map(d=>`<path d="M58 46L${58+d} ${92+Math.abs(d)*.4}" stroke="#e7c15a" stroke-width="1.3"/>`).join('');
+ s+=`<g stroke="${VI}" stroke-width="2" fill="#9aa0ad"><rect x="118" y="132" width="5" height="18"/><rect x="132" y="128" width="5" height="22"/><path d="M110 120H146L140 132H116Z" fill="#b5bbc8"/><rect x="118" y="112" width="20" height="9" rx="2" fill="#c9ced8"/><path d="M112 112L128 102L144 112Z" fill="#8a909c"/></g><path d="M112 112L128 102L144 112" stroke="#fff" stroke-width="3" fill="none"/>`;
+ return s+pairAt(186,70,108)+vflakes(26,5)},
+sea(){let s=vsky('ss',['#5ea9ef','#9ccbf6','#d2e9fb'],96)+vcloud(270,20,.8);
+ s+=vmtn([[30,40,110],[96,62,140],[170,54,130],[240,70,150],[312,48,110]],98,'#a7b9e6','#8aa0d4')+vsea(96,140);
+ s+=`<g stroke="${VI}" stroke-width="2"><path d="M232 128Q236 104 252 100Q268 104 270 128Z" fill="#7a6d60"/></g>`+vpine(252,104,26);
+ s+=`<rect y="136" width="320" height="8" fill="#c9b99a"/><rect y="144" width="320" height="4" fill="#7a8599"/>`+vshink(-40,116,120,'#fff','#d6334a','#2b3a67','#2b3a67').replace(/Q.*?Z" fill="#fff"/,'Z" fill="#fff"')+vsnow(146).replace('#f4f8ff','#efe6d4').replace('#e3ecf8','#e5d9c2');
+ return s+pairAt(120,60,112)},
+crab(){let s=vsky('cs',['#86c0f4','#bfe0fb'],78)+vcloud(60,22)+vmtn([[210,30,110],[280,40,120]],80,'#a1b4dc','#8299c9')+vsea(78,118)+vboat(70,90,.9)+vboat(250,96,.7,'#2b6fc4');
+ s+=`<rect y="116" width="320" height="64" fill="#d7a96e"/>${[124,138,152,166].map(y=>`<path d="M0 ${y}H320" stroke="#c09257" stroke-width="2"/>`).join('')}<ellipse cx="160" cy="150" rx="66" ry="16" fill="#fff" stroke="${VI}" stroke-width="2.2"/><ellipse cx="160" cy="148" rx="54" ry="10" fill="#e8f1fb"/>`;
+ return s+vcrab(160,140,1.4)+charAt(svgOH,24,62,112)+charAt(svgBE,226,62,112)},
+ski(){let s=vsky('ks2',['#4f9ced','#9ccbf6'],110)+vcloud(250,22)+vmtn([[60,60,150],[170,74,170],[280,58,140]],110,'#a3b6e2','#8399cf');
+ s+=`<path d="M0 74Q160 86 320 150V180H0Z" fill="#f4f8ff"/><path d="M0 120Q140 132 320 170V180H0Z" fill="#e3ecf8"/>`;
+ [[20,92],[44,98],[72,104],[102,110],[288,150],[304,160]].forEach(([x,y])=>s+=vpine(x,y,28));
+ s+=`<path d="M0 30L320 70" stroke="#555" stroke-width="1.6"/>${[50,130,210,290].map(x=>{const y=30+x/8;return `<path d="M${x} ${y}V${y+10}" stroke="#555" stroke-width="1.5"/><rect x="${x-7}" y="${y+10}" width="14" height="6" rx="2" fill="#d6334a" stroke="${VI}" stroke-width="1.5"/>`}).join('')}`;
+ s+=charAt(svgOH,72,50,104)+`<path d="M60 152L150 162" stroke="#d6334a" stroke-width="5" stroke-linecap="round"/>`+charAt(svgBE,170,62,104)+`<path d="M158 166L250 176" stroke="#2b3a67" stroke-width="5" stroke-linecap="round"/>`;
+ return s+`<g stroke="${VI}" stroke-width="2" stroke-linejoin="round"><path d="M250 132Q252 120 266 118H292Q304 120 306 132V142H250Z" fill="#d6334a"/><path d="M262 120H292L298 130H258Z" fill="#cfe6ff"/><circle cx="262" cy="143" r="6" fill="#333"/><circle cx="296" cy="143" r="6" fill="#333"/></g>`+vflakes(22,7)},
+harbor(){let s=vsky('hb',['#2f7fe0','#6fb0f2','#b7dbfa'],120)+vcloud(40,20,.8);
+ s+=vmtn([[20,52,90],[78,86,130],[140,72,120],[200,92,140],[262,76,130],[316,56,100]],124,'#8aa0d4','#6f86c0')+`<rect y="118" width="320" height="10" fill="#e8eef8"/>`;
+ s+=`<rect y="126" width="320" height="54" fill="#b98c5a"/>${[136,150,164].map(y=>`<path d="M0 ${y}H320" stroke="#9c7346" stroke-width="2"/>`).join('')}<path d="M0 112H320" stroke="#8a6a40" stroke-width="5"/>${[10,50,90,130,170,210,250,290].map(x=>`<rect x="${x}" y="110" width="6" height="22" fill="#8a6a40"/>`).join('')}`;
+ return s+pairAt(104,54,116)},
+monkey(){let s=vsky('ms',['#a9c4e6','#dce7f5'],100)+`<g stroke="${VI}" stroke-width="2"><path d="M196 46L262 30L320 46Z" fill="#3d3f4f"/><path d="M200 46H320V54H200Z" fill="#4a4c5e"/><rect x="214" y="54" width="6" height="30" fill="#b23a2f"/><rect x="296" y="54" width="6" height="30" fill="#b23a2f"/><path d="M196 46L262 30L320 46" stroke="#fff" stroke-width="3" fill="none"/></g>`;
+ [[20,96],[60,92],[100,98],[150,94],[190,100]].forEach(([x,y])=>s+=vpine(x,y,40));
+ s+=vsnow(92)+`<ellipse cx="150" cy="140" rx="96" ry="26" fill="#7d8a99" stroke="${VI}" stroke-width="2.2"/><ellipse cx="150" cy="138" rx="84" ry="19" fill="#5fb8c4"/><ellipse cx="140" cy="132" rx="50" ry="6" fill="#8fe3ea" opacity=".7"/>`;
+ for(let i=0;i<7;i++)s+=`<path d="M${90+i*20} 126q-6 -10 0 -18t0 -16" stroke="#fff" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round"/>`;
+ return s+vmonkey(116,138,1.1)+vmonkey(152,134,1.2)+vmonkey(188,140,1)+charAt(svgBE,4,60,108)+charAt(svgOH,250,60,108)+vflakes(26,11)},
+train(){let s=vsky('ts',['#5ea9ef','#a6d3f7'],100)+vcloud(60,20)+vcloud(240,30,.8)+vmtn([[40,46,120],[130,70,160],[220,56,140],[300,48,110]],100,'#9db0de','#8197cc')+vsea(96,130);
+ s+=`<rect y="128" width="320" height="8" fill="#8a7a66" stroke="${VI}" stroke-width="1.5"/>${[20,80,140,200,260].map(x=>`<path d="M${x} 136V180H${x+20}V136Q${x+10} 128 ${x} 136Z" fill="#7a6b58"/>`).join('')}`;
+ return s+vsetsu(20,96,230,46)+vsnow(160)+vflakes(14,13)},
+home(){let s=vsky('hs2',['#141c44','#2a3170','#7a5a9a','#e7907c'],180)+vflakes(20,17).replace(/fill="#fff"/g,'fill="#fff7c2"');
+ s+=`<g fill="#cfd8ea" stroke="${VI}" stroke-width="1.5"><path d="M246 160L250 30L254 160Z"/><rect x="242" y="62" width="16" height="6" rx="2"/><rect x="244" y="44" width="12" height="4" rx="2"/></g>`;
+ for(let i=0;i<20;i++){const h=30+((i*41)%60);s+=`<rect x="${i*16}" y="${150-h}" width="14" height="${h+30}" fill="#20284f"/>`;for(let w=0;w<4;w++)s+=`<rect x="${i*16+3+(w%2)*5}" y="${154-h+w*10}" width="3" height="4" fill="${(i*3+w)%4?'#ffd66b':'#2b3566'}"/>`}
+ return s+vplane(40,40,.8,-12)+`<rect y="160" width="320" height="20" fill="#1a2148"/>`+pairAt(100,66,112)}
+};
+function sceneSVG(id){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" stroke-linecap="round">${(VS[id]||VS.hero)()}</svg>`}
+
+function duo(x,X,Y,s=2){spr(x,PA,palA,X,Y,s);spr(x,PB,palB,X+15*s,Y,s)}
+function face(x,X,Y,pal,man){R(x,X,Y,8,8,pal.F);R(x,X+2,Y+4,1,1,'#1b1b1b');R(x,X+5,Y+4,1,1,'#1b1b1b');R(x,X+3,Y+6,2,1,pal.M);if(man){R(x,X,Y,8,2,pal.H);R(x,X-1,Y+2,10,1,pal.h);R(x,X,Y+3,1,2,pal.K);R(x,X+7,Y+3,1,2,pal.K)}else{R(x,X,Y,8,2,pal.K);R(x,X,Y+2,1,6,pal.K);R(x,X+7,Y+2,1,6,pal.K);R(x,X+1,Y+2,3,1,pal.K)}}
+function plane(x,X,Y){R(x,X,Y-8,6,8,'#d6334a');R(x,X+3,Y-4,6,4,'#d6334a');R(x,X,Y,52,9,'#ffffff');R(x,X+52,Y+1,3,7,'#ffffff');R(x,X+55,Y+3,2,4,'#ffffff');R(x,X,Y+7,54,2,'#c9d4e6');R(x,X,Y+5,50,1,'#d6334a');R(x,X+18,Y+8,16,2,'#9fb0c8');R(x,X+22,Y+10,9,3,'#8293ad');for(let i=0;i<9;i++)R(x,X+9+i*4,Y+2,2,2,'#2b3a67');R(x,X+50,Y+2,3,2,'#2b3a67')}
+function train(x,X,Y,len,body,band,stripe,win,big){R(x,X,Y,len,11,body);R(x,X,Y+7,len,2,band);R(x,X,Y+9,len,1,stripe);for(let i=4;i<len-4;i+=big?8:5)R(x,X+i,Y+2,big?6:3,big?4:3,win);for(let k=30;k<len;k+=30)R(x,X+k,Y,1,11,'#7a8599');R(x,X+len,Y+2,4,9,body);R(x,X+len+4,Y+4,4,7,body);R(x,X+len+8,Y+6,4,5,body);R(x,X+len,Y+7,12,2,band);R(x,X+len+2,Y+3,4,2,'#2b3a67');R(x,X,Y+11,len+12,1,'#333a48')}
+function crab(x,X,Y,s=1){const c='#e0442f',d='#a8261b';for(let i=0;i<4;i++){R(x,X-8*s-i*3*s,Y+4*s+i*2*s,7*s,1.5*s,c);R(x,X+20*s+i*3*s,Y+4*s+i*2*s,7*s,1.5*s,c)}R(x,X,Y,22*s,10*s,c);R(x,X+2*s,Y-2*s,18*s,2*s,c);R(x,X,Y+8*s,22*s,2*s,d);R(x,X-6*s,Y-7*s,6*s,5*s,c);R(x,X+22*s,Y-7*s,6*s,5*s,c);R(x,X-4*s,Y-9*s,2*s,2*s,c);R(x,X+24*s,Y-9*s,2*s,2*s,c);R(x,X+6*s,Y-4*s,2*s,2*s,'#1b1b1b');R(x,X+14*s,Y-4*s,2*s,2*s,'#1b1b1b');for(let i=0;i<5;i++)R(x,X+3*s+i*4*s,Y+2*s,1.5*s,1.5*s,'#f6a08a')}
+function monkey(x,X,Y){R(x,X,Y,12,10,'#8a6a52');R(x,X+1,Y-2,10,2,'#ffffff');R(x,X+3,Y+3,6,5,'#e8a3a0');R(x,X+4,Y+4,1,1,'#1b1b1b');R(x,X+7,Y+4,1,1,'#1b1b1b');R(x,X+5,Y+6,2,1,'#b0605c')}
+function steam(x,X,Y,n){for(let i=0;i<n;i++){x.globalAlpha=.55;R(x,X+rnd()*40,Y-rnd()*16,2+rnd()*3,1,'#ffffff');x.globalAlpha=1}}
+
+const SC={
+hero(x){sky(x,['#b9a8f0','#c7b4f2','#d8bdf0','#ecc4e4','#f7d2d8'],48);cloud(x,14,10,22);cloud(x,118,6,26);cloud(x,70,20,18);range(x,50,[[22,22,52],[56,30,60],[92,26,54],[128,32,64],[154,20,40]],'#5a6fb5','#45569a');sea(x,50,64,'#5f9be3','#a9d0ff');ground(x,64);pine(x,14,78,30);pine(x,146,80,34);R(x,120,52,22,3,'#2b3a67');R(x,124,55,2,10,'#d6334a');R(x,136,55,2,10,'#d6334a');R(x,121,50,20,2,'#d6334a');snowfall(x,40)},
+depart(x){sky(x,['#2a2f6b','#4a3f86','#8a4f8f','#d46e86','#f49a6e','#f8c87a'],62);R(x,118,4,12,12,'#ffe7a8');R(x,120,2,8,16,'#ffe7a8');R(x,0,36,160,26,'#3a3466');for(let i=0;i<160;i+=11){const h=6+rnd()*18;R(x,i,40-h,9,h+22,'#2e2a58');for(let w=0;w<4;w++)R(x,i+2+(w%2)*4,42-h+w*5,2,2,rnd()<.5?'#ffd66b':'#3e3a70')}R(x,86,44,74,16,'#d9dfea');R(x,82,40,78,5,'#9aa6bf');for(let i=90;i<160;i+=6)R(x,i,47,4,9,'#7fa3c9');R(x,0,60,160,30,'#5c6270');for(let i=0;i<160;i+=16)R(x,i,73,8,2,'#f2f2f2');R(x,0,60,160,2,'#9aa0ad');plane(x,96,10);R(x,6,36,2,26,'#7a5a3a');R(x,1,32,12,3,'#3f8a4a');R(x,0,35,5,2,'#3f8a4a');R(x,9,35,5,2,'#3f8a4a');R(x,8,66,36,10,'#e8669c');R(x,14,60,22,7,'#e8669c');R(x,16,61,8,5,'#bfe0ff');R(x,26,61,8,5,'#bfe0ff');R(x,22,57,8,3,'#ffd33a');R(x,10,76,6,4,'#222');R(x,34,76,6,4,'#222');duo(x,58,50,2);R(x,118,70,10,14,'#d6334a');R(x,121,66,4,4,'#333');R(x,132,72,10,12,'#2b3a67');R(x,135,68,4,4,'#333')},
+night(x){sky(x,['#0f1638','#18225a','#243178','#2e3d8a'],60);for(let i=0;i<20;i++)R(x,rnd()*160,rnd()*30,1,1,'#fff7c2');range(x,52,[[20,20,48],[64,28,60],[110,24,56],[150,20,44]],'#2b3a72','#22305e');ground(x,62);R(x,0,62,160,28,'#c9d6ee');for(let i=6;i<160;i+=30){R(x,i,30,2,32,'#5a6478');R(x,i-3,30,8,2,'#ffe08a')}train(x,4,48,110,'#f4f6fa','#3b8fd6','#b87333','#2b3a67',1);face(x,30,50,palA,1);face(x,44,50,palB,0);R(x,0,60,160,2,'#5a6478');snowfall(x,46)},
+plane(x){sky(x,['#3a2f7a','#6b3f8f','#b24f86','#e8766c','#f4a65a','#f8cf7a'],90);for(let i=0;i<5;i++)cloud(x,rnd()*140,40+rnd()*40,20+rnd()*20,'#f9c7a0','#e28f7d');plane(x,46,36);face(x,64,38,palA,1);face(x,76,38,palB,0);R(x,0,82,160,8,'#2b2350');for(let i=0;i<20;i++)R(x,i*9,78-rnd()*10,6,14,'#3b3270');snowfall(x,10)},
+kanazawa(x){sky(x,['#7fb6f2','#9cc8f6','#bcdaf8'],60);cloud(x,20,10,24);cloud(x,110,16,30);R(x,90,40,70,28,'#6b3b22');for(let i=92;i<160;i+=4)R(x,i,44,1,22,'#4a2814');R(x,86,34,74,6,'#3a3a48');R(x,86,33,74,2,'#ffffff');ground(x,66);pine(x,28,80,44);R(x,27,30,2,48,'#8a6a40');for(let i=-5;i<=5;i++){const ex=28+i*3.4;for(let k=0;k<16;k++)R(x,28+(ex-28)*k/16,32+k*(28/16)*1,1,1,'#e7c15a')}duo(x,49,46);snowfall(x,30)},
+sea(x){sky(x,['#5ea9ef','#7dbcf3','#a6d3f7'],44);range(x,46,[[18,20,46],[50,28,58],[84,24,52],[116,32,66],[148,22,48]],'#8fa6d8','#7088bf');sea(x,46,70,'#2f78cf','#7fb8f5');R(x,120,54,14,14,'#6b6156');R(x,124,50,6,4,'#6b6156');pine(x,127,52,12);R(x,0,70,160,4,'#c9b99a');R(x,0,74,160,2,'#7a8599');train(x,6,63,40,'#e9edf4','#d6334a','#2b3a67','#2b3a67');ground(x,76);duo(x,60,48,2);snowfall(x,14)},
+crab(x){sky(x,['#8cc4f4','#a9d4f7'],36);cloud(x,30,8,26);range(x,38,[[100,16,50],[140,22,56]],'#a1b4dc','#8299c9');sea(x,38,58,'#2f78cf','#7fb8f5');R(x,20,44,34,7,'#ffffff');R(x,24,38,8,6,'#ffffff');R(x,20,49,34,2,'#d6334a');R(x,108,46,26,6,'#ffffff');R(x,112,41,6,5,'#2b3a67');R(x,0,58,160,32,'#c79a62');for(let y=60;y<90;y+=4)R(x,0,y,160,1,'#a97f4c');R(x,48,66,64,14,'#2b3a67');R(x,46,64,68,3,'#3d4c7a');crab(x,68,56,1);spr(x,PA,palA,16,46,2);spr(x,PB,palB,114,46,2)},
+ski(x){sky(x,['#5da6ef','#86c0f5'],50);cloud(x,100,8,28);range(x,52,[[30,34,70],[90,40,80],[140,30,60]],'#9fb3df','#7d94c8');for(let c=0;c<160;c++){const y=42+c*.28;R(x,c,y,1,90-y,'#f6f9ff');if(c%9===0)R(x,c,y+3,1,1,'#cfdcef')}for(let i=0;i<9;i++)pine(x,8+i*17,50+i*2.6+rnd()*6,10);R(x,110,20,1,40,'#555');R(x,0,24,160,1,'#555');for(let i=0;i<5;i++){R(x,12+i*32,25,1,4,'#555');R(x,9+i*32,29,7,3,'#d6334a')}spr(x,PA,palA,44,40,2);R(x,40,74,36,2,'#d6334a');spr(x,PB,palB,90,48,2);R(x,86,82,36,2,'#2b3a67');R(x,128,74,22,8,'#d6334a');R(x,131,70,14,4,'#d6334a');R(x,133,71,4,3,'#bfe0ff');R(x,139,71,4,3,'#bfe0ff');R(x,130,82,4,3,'#222');R(x,144,82,4,3,'#222');snowfall(x,30)},
+harbor(x){sky(x,['#3d8be6','#5aa0ee','#7fb8f3','#a6d0f8'],56);cloud(x,10,6,22);range(x,62,[[12,26,46],[40,42,62],[70,36,56],[100,46,66],[132,38,60],[156,28,44]],'#7f95c8','#6278b0');R(x,0,62,160,6,'#e8eef8');R(x,0,68,160,22,'#b78a5a');for(let i=0;i<160;i+=10)R(x,i,58,2,12,'#8a6a40');R(x,0,58,160,2,'#8a6a40');R(x,0,64,160,1,'#8a6a40');spr(x,PA,palA,50,40,2);spr(x,PB,palB,82,40,2);snowfall(x,12)},
+monkey(x){sky(x,['#a9c4e6','#c3d6ee','#dce7f5'],50);for(let i=0;i<7;i++)pine(x,6+i*24,48,26+rnd()*8);ground(x,48);R(x,20,60,120,22,'#7d8a99');for(let r=0;r<16;r++){const w=110-Math.abs(8-r)*4;R(x,80-w/2,62+r,w,1,r<2?'#8fe3ea':'#5fb8c4')}steam(x,36,62,40);steam(x,84,62,40);monkey(x,52,64);monkey(x,74,62);monkey(x,96,66);R(x,96,64,6,2,'#ffffff');spr(x,PA,palA,130,36,2);spr(x,PB,palB,2,36,2);R(x,108,10,44,8,'#3d3f4f');R(x,104,16,52,3,'#3d3f4f');R(x,104,15,52,1,'#fff');R(x,112,19,3,10,'#b23a2f');R(x,145,19,3,10,'#b23a2f');R(x,112,28,36,1,'#3d3f4f');snowfall(x,34)},
+train(x){sky(x,['#6fb0f2','#8cc2f5','#b3d8f8'],46);cloud(x,24,8,24);cloud(x,120,12,22);range(x,48,[[20,22,50],[64,34,66],[110,28,58],[150,24,48]],'#94aad9','#7389c0');sea(x,48,62,'#2f78cf','#7fb8f5');R(x,0,62,160,4,'#8a7a66');for(let i=4;i<160;i+=18)R(x,i,66,6,14,'#7a6b58');R(x,0,61,160,1,'#5b4b3a');train(x,10,49,112,'#9e2433','#e0b24a','#6e1520','#cfe6ff',1);face(x,40,51,palA,1);face(x,56,51,palB,0);ground(x,80);snowfall(x,16)},
+home(x){sky(x,['#141c44','#1f2a5c','#3a3f7a','#7a5a9a','#e08f8a'],90);for(let i=0;i<26;i++)R(x,rnd()*160,rnd()*40,1,1,'#fff7c2');R(x,104,14,4,60,'#cfd8ea');R(x,102,30,8,3,'#cfd8ea');R(x,101,22,10,2,'#cfd8ea');R(x,105,6,2,8,'#cfd8ea');for(let i=0;i<160;i+=8){const h=12+rnd()*26;R(x,i,74-h,7,h+16,'#20284f');for(let w=0;w<6;w++)R(x,i+1+(w%2)*3,76-h+w*4+2,2,2,rnd()<.6?'#ffd66b':'#2b3566')}plane(x,20,20);duo(x,48,54,2)}
+};
+const IMG={};
+function sceneCanvas(id,sd){const c=document.createElement('canvas');c.width=160;c.height=90;const x=c.getContext('2d');seed=sd||7;SC[id](x);return c}
+function sceneURL(id){if(!IMG[id])IMG[id]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sceneSVG(id));return IMG[id]}
+function avatar(rows,pal){const c=document.createElement('canvas');c.width=24;c.height=24;const x=c.getContext('2d');x.fillStyle='#cfe3fa';x.fillRect(0,0,24,24);for(let i=0;i<14;i++){x.fillStyle='#ffffff';x.fillRect((i*37)%24,(i*53)%24,1,1)}spr(x,rows,pal,2,4,1);return c.toDataURL()}
+function trainSprite(){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 84 34">${vsetsu(0,0,58)}</svg>`)}
+
+/* ---------- dates ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const now=new Date();const todayS=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const dObj=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+let todayIdx=DAYS.findIndex(d=>d.d===todayS);if(todayIdx===0&&now.getHours()>=12)todayIdx=1;
+const before=todayS<DAYS[0].d,after=todayS>DAYS[DAYS.length-1].d;
+const daysLeft=Math.round((dObj(DAYS[0].d)-dObj(todayS))/864e5);
+const WD={th:['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'],en:['SUN','MON','TUE','WED','THU','FRI','SAT']};
+function dlabel(i){const o=dObj(DAYS[i].d);return L==='th'?`${WD.th[o.getDay()]} ${o.getDate()} ม.ค.`:`${WD.en[o.getDay()]}, ${o.getDate()} JAN`}
+const gm=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+const gd=(q,drive)=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q)+'&travelmode='+(drive?'driving':'transit');
+
+/* ---------- views ---------- */
+const app=document.getElementById('app');
+let fav=store.get('fav',[]),done=store.get('todo',{}),notes=store.get('notes',{});let dlDone=store.get('dl',{});
+let region=store.get('reg','toy'),cat='all',selPlace=null;
+
+
+const MTH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'],MEN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmtAt(ms,off){const d=new Date(ms+off*36e5);return {d:d.getUTCDate(),m:d.getUTCMonth(),hm:pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}}
+function fmtDL(ms){const j=fmtAt(ms,9),b=fmtAt(ms,7);const sameDay=j.d===b.d;
+ return L==='th'?`${j.d} ${MTH[j.m]} ${j.hm} น. เวลาญี่ปุ่น <span class="bkk">(ไทย ${sameDay?'':b.d+' '+MTH[b.m]+' '}${b.hm})</span>`:`${j.d} ${MEN[j.m]} ${j.hm} JST <span class="bkk">(BKK ${sameDay?'':b.d+' '+MEN[b.m]+' '}${b.hm})</span>`}
+function dlState(r){const dl=Date.parse(r[1]),rem=dl-864e5,n=Date.now();
+ if(dlDone[r[0]])return ['ok',pick('✓ '+r[4][0],'✓ '+r[4][1])];
+ if(n>dl)return ['late',pick('เลยเส้นตายแล้ว · มีค่าปรับ','Deadline passed · fees apply')];
+ if(n>=rem)return ['now',pick('⚠ ต้องยืนยันภายใน 24 ชม. นี้','⚠ Confirm within the next 24 h')];
+ const dd=Math.ceil((rem-n)/864e5);return ['wait',pick(`เตือนยืนยันอีก ${dd} วัน`,`Confirm reminder in ${dd} day${dd>1?'s':''}`)]}
+function icsDL(){const z=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+ const ev=DL.map(r=>{const dl=Date.parse(r[1]);return ['BEGIN:VEVENT','UID:rts-'+r[0]+'@setsugekka','DTSTAMP:'+z(Date.now()),'DTSTART:'+z(dl-36e5),'DTEND:'+z(dl),
+  'SUMMARY:'+pick('เส้นตายยกเลิกฟรี: ','Free-cancel deadline: ')+pick(r[2][0],r[3][0]),'DESCRIPTION:'+pick(r[2][1],r[3][1]).replace(/,/g,'\\,'),
+  'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+pick('ยืนยันการจองก่อนเส้นตาย 24 ชม.','Confirm the booking - 24 h to the deadline'),'TRIGGER:-PT23H','END:VALARM',
+  'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+pick('เหลือ 2 ชม. ก่อนเส้นตาย','2 h to the deadline'),'TRIGGER:-PT1H','END:VALARM','END:VEVENT'].join('\r\n')}).join('\r\n');
+ return 'data:text/calendar;charset=utf-8,'+encodeURIComponent('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Road to Setsugekka//EN\r\n'+ev+'\r\nEND:VCALENDAR')}
+function vDL(){const rows=DL.slice().sort((a,b)=>Date.parse(a[1])-Date.parse(b[1]));const urgent=rows.filter(r=>dlState(r)[0]==='now');
+ if(rows.every(r=>Date.now()>Date.parse(r[1])+864e5*2))return '';
+ return `<section class="card pad dlcard" id="deadlines"><h3 style="font-size:22px">${pick('⏰ เส้นตายยกเลิก/เปลี่ยนฟรี','⏰ Free cancel / change deadlines')}</h3>
+ <p class="lbl">${pick('แอปจะเตือนให้ยืนยันการจอง 24 ชม. ก่อนเส้นตาย · ติ๊กเมื่อยืนยันว่าจะเก็บไว้','You’ll be reminded to confirm 24 h before each deadline · tick once you’ve decided to keep it')}</p>
+ ${urgent.length?`<div class="dlalert">${pick('ต้องยืนยันตอนนี้: ','Confirm now: ')}${urgent.map(r=>pick(r[2][0],r[3][0])).join(' · ')}</div>`:''}
+ <ul class="todo dl">${rows.map(r=>{const st=dlState(r),dl=Date.parse(r[1]);return `<li class="st-${st[0]}"><label><input type="checkbox" data-dl="${r[0]}" ${dlDone[r[0]]?'checked':''}><span><b>${pick(r[2][0],r[3][0])}</b>
+  <em>${pick('ยกเลิกฟรีถึง ','Free until ')}${fmtDL(dl)}</em><em class="rem">${pick('เตือนยืนยัน ','Confirm by ')}${fmtDL(dl-864e5)}</em>
+  <i class="chip">${st[1]}</i><small>${pick(r[2][1],r[3][1])}</small></span></label></li>`}).join('')}</ul>
+ <a class="btn" href="${icsDL()}" download="cancel-deadlines.ics">📅 ${pick('เพิ่มเตือนลงปฏิทินมือถือ','Add reminders to phone calendar')}</a></section>`}
+function vHome(){
+  const prog=before?0:after?100:Math.round(todayIdx/(DAYS.length-1)*100);
+  let mid;
+  if(before)mid=`<div class="count"><b>${daysLeft}</b><span>${t('toGo')}</span></div>
+   <div class="first"><span class="tag">${t('firstUp')}</span><strong>${dlabel(0)} 05:00</strong><span>${pick('ออกจากบ้าน · TG676 07:45','Leave home · TG676 at 07:45')}</span></div>
+   <a class="btn primary" href="#day-0">${t('seeDay')} ▶</a>`;
+  else if(after)mid=`<p style="font-size:20px;font-weight:700">${t('done')}</p><a class="btn" href="#days">${t('days')} ▶</a>`;
+  else mid=`<div class="count"><b>${todayIdx}</b><span>/ ${DAYS.length-1} · ${t('dayW')} · ${t('today')}</span></div>
+   <div class="first"><span class="tag">${dlabel(todayIdx)}</span><strong>${pick(DAYS[todayIdx].th,DAYS[todayIdx].en)}</strong></div>
+   <a class="btn primary" href="#day-${todayIdx}">${t('seeToday')} ▶</a>`;
+  const nPl=PL_RAW.length;
+  return `<div class="framed hero"><div id="heroc" role="img" aria-label="Cartoon of Oh and Beau by a snowy bay">${sceneSVG('hero')}<div class="snowfx"></div></div>
+   <div class="chars" role="img" aria-label="Oh and Beau holding hands">${svgPair()}</div><div class="title"><b>ROAD TO 雪月花!</b><br><span>Oh &amp; Beau · Japan · 9–17 Jan 2027</span></div></div>
+  <section class="card pad greet"><div class="avs"><div class="av" role="img" aria-label="Oh">${svgOH('30 20 140 140')}</div><div class="av" role="img" aria-label="Beau">${svgBE('28 22 144 144')}</div></div><h2>${t('hi')}</h2>${mid}</section>
+  <div class="track" role="img" aria-label="Trip progress ${prog}%"><i style="width:${prog}%"></i><img src="${trainSprite()}" alt="" style="left:calc(${prog}% - ${prog*0.78}px)"></div>
+  <div class="trackl"><span>BKK · Day 0</span><b>${prog}%</b><span>${pick('雪月花 · 16 ม.ค.','雪月花 · 16 Jan')}</span></div>
+  <div style="height:22px"></div>
+  ${vDL()}
+  <a class="card nav" href="#days">${icon('do','#d6334a','big')}<div><h3>${t('days')}</h3><div class="lbl">${t('daysSub')}</div></div><span class="go">▶</span></a>
+  <a class="card nav" href="#places">${icon('eat','#2b4a8a','big')}<div><h3>${t('places')}</h3><div class="lbl">${nPl}${t('placesSub')}</div></div><span class="go">▶</span></a>
+  <section class="card pad"><h3 style="font-size:22px">${t('book')}</h3>
+   <ul class="todo">${TODO.map(r=>`<li><label><input type="checkbox" data-todo="${r[0]}" ${(done[r[0]]??r[3])?'checked':''}><span><b>${pick(r[1][0],r[2][0])}</b><small>${pick(r[1][1],r[2][1])}</small></span></label></li>`).join('')}</ul></section>`;
+}
+
+function vDays(){
+  return `<div class="dlist">${DAYS.map((d,i)=>{const cls=i===todayIdx?'today':(todayS>d.d?'past':'');
+   return `<a class="card drow ${cls}" href="#day-${i}"><img src="${sceneURL(d.sc)}" alt=""><div><div class="lbl">${i===todayIdx?'▶ '+t('today')+' · ':''}${t('dayW')} ${i} · ${dlabel(i)}</div><h3>${pick(d.th,d.en)}</h3></div></a>`}).join('')}</div>`;
+}
+
+function vDay(i){
+  const d=DAYS[i];
+  const items=d.items.map(it=>{const[tm,k,pk,th,en,jp,bk]=it;const p=pk?PL[pk]:null;const nm=pick(th[0],en[0]),nt=pick(th[1],en[1]);
+   const q=p?p.q:(jp||en[0]);
+   return `<article class="card pad item"><div class="kind">${icon(k,CATC[k])}${t(k).toUpperCase()}${bk?`<span class="bk">${t('bookT')}</span>`:''}<span class="t">${tm}</span></div>
+    <h3>${nm}</h3>${jp?`<div class="jp">${jp}</div>`:''}<p>${nt}</p>
+    ${p?`<div class="acts"><a class="btn" href="${gm(q)}" target="_blank" rel="noopener">${icon('do','#d6334a')} ${t('map')}</a>${k!=='move'||pk==='nagst'?`<a class="btn" href="${gd(q,d.drive)}" target="_blank" rel="noopener">➜ ${t('nav')}</a>`:''}</div>`:''}</article>`}).join('');
+  return `<div class="framed"><img src="${sceneURL(d.sc)}" alt=""></div>
+  <div class="dhead"><button class="arrow" data-go="${i-1}" ${i===0?'disabled':''} aria-label="Previous day">◀</button>
+   <div class="mid"><div class="lbl">${i===todayIdx?'▶ '+t('today')+' · ':''}${t('dayW')} ${i} · ${dlabel(i)}</div><h2>${pick(d.th,d.en)}</h2></div>
+   <button class="arrow" data-go="${i+1}" ${i===DAYS.length-1?'disabled':''} aria-label="Next day">▶</button></div>
+  <div class="card stay">${icon('stay','#8a5a2b')}<span>${t('sleep')}: ${pick(d.stay[0],d.stay[1])}</span></div>
+  ${items}
+  <div class="card tip"><b>${t('tipT')}</b><span>${pick(d.tip[0],d.tip[1])}</span></div>`;
+}
+
+function regionPlaces(){return PL_RAW.map(r=>PL[r[0]]).filter(p=>p.reg===region)}
+function filtered(){let a=regionPlaces();if(cat==='fav')return PL_RAW.map(r=>PL[r[0]]).filter(p=>fav.includes(p.k));if(cat!=='all')a=a.filter(p=>p.cat===cat||(cat==='do'&&p.cat==='ski'));return a}
+const COAST={toy:[[37.2,136.9],[36.95,136.975],[36.88,136.99],[36.86,136.997],[36.835,137.025],[36.815,137.055],[36.792,137.09],[36.776,137.14],[36.765,137.22],[36.772,137.30],[36.80,137.42],[37.2,137.6]],
+ kan:[[36.75,136.30],[36.75,136.66],[36.66,136.63],[36.60,136.60],[36.56,136.565],[36.50,136.52],[36.40,136.40],[36.40,136.30]],
+ nag:[[37.4,137.6],[37.06,137.70],[37.045,137.86],[37.08,137.98],[37.13,138.12],[37.18,138.24],[37.24,138.40],[37.4,138.6]]};
+function vMap(){
+  const list=filtered().filter(p=>!p.nomap);
+  const W=320,H=240;if(!list.length)return `<svg id="mapsvg" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#eef4fc"/></svg>`;
+  let la0=Math.min(...list.map(p=>p.lat)),la1=Math.max(...list.map(p=>p.lat)),lo0=Math.min(...list.map(p=>p.lng)),lo1=Math.max(...list.map(p=>p.lng));
+  const k=Math.cos((la0+la1)/2*Math.PI/180);let dx=Math.max((lo1-lo0)*k,.004),dy=Math.max(la1-la0,.004);
+  const sc=Math.min((W-60)/dx,(H-60)/dy),cx=(lo0+lo1)/2,cy=(la0+la1)/2;
+  const P=(la,lo)=>[W/2+(lo-cx)*k*sc,H/2-(la-cy)*sc];
+  let bg=`<rect width="${W}" height="${H}" fill="#f2f6fd"/>`;
+  for(let gx=0;gx<W;gx+=16)bg+=`<rect x="${gx}" y="0" width="1" height="${H}" fill="#e1eaf7"/>`;
+  for(let gy=0;gy<H;gy+=16)bg+=`<rect x="0" y="${gy}" width="${W}" height="1" fill="#e1eaf7"/>`;
+  const co=cat==='fav'?null:COAST[region];
+  if(co)bg+=`<polygon points="${co.map(c=>P(c[0],c[1]).map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="#9ccaf5" stroke="#6aa6e4" stroke-width="2"/>`;
+  if(region==='hak'&&cat!=='fav')[[24,70],[56,58],[90,74]].forEach(m=>bg+=`<polygon points="${m[0]-26},${m[1]+40} ${m[0]},${m[1]} ${m[0]+26},${m[1]+40}" fill="#c9d5ec"/><polygon points="${m[0]-8},${m[1]+12} ${m[0]},${m[1]} ${m[0]+8},${m[1]+12}" fill="#fff"/>`);
+  const pins=list.map((p,i)=>{const[x,y]=P(p.lat,p.lng);const on=selPlace===p.k;const col=on?'#d6334a':CATC[p.cat];
+   return `<g class="pin" data-pin="${p.k}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" role="button" tabindex="0" aria-label="${p.en}"><rect x="-13" y="-30" width="26" height="26" rx="6" fill="#fff" stroke="${col}" stroke-width="3"/><polygon points="-5,-5 5,-5 0,3" fill="${col}"/><g transform="translate(-8,-25) scale(.667)" fill="${col}">${icon(p.cat,col).replace(/^<svg[^>]*>|<\/svg>$/g,'')}</g></g>`}).join('');
+  return `<svg id="mapsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pixel map">${bg}${pins}</svg>`;
+}
+function chipsReg(){return REG.map(r=>`<button class="chip" data-reg="${r[0]}" aria-pressed="${cat!=='fav'&&region===r[0]}">${pick(r[1],r[2])}</button>`).join('')}
+function chipsCat(){return [['all',t('all')],['eat',t('eat')],['do',t('do')],['onsen',t('onsen')],['move',t('move')],['fav',`<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">${HEART.slice(HEART.indexOf('<path'),-6)}</svg>${t('short')}`]]
+   .map(c=>`<button class="chip" data-cat="${c[0]}" aria-pressed="${cat===c[0]}">${c[1]}</button>`).join('')}
+function listHTML(){const list=filtered();
+  return list.length?list.map(p=>`<article class="card place ${selPlace===p.k?'sel':''}" id="pl-${p.k}">
+   <div class="badge">${icon(p.cat,CATC[p.cat])}</div>
+   <div><h3>${p.en}</h3><div class="jp">${p.jp}</div><p>${pick(p.th_n,p.en_n)}</p>
+    <div class="acts"><a class="btn" href="${gd(p.q,p.reg==='hak'||p.k==='jigoku')}" target="_blank" rel="noopener">➜ ${t('nav')}</a><a class="btn" href="${gm(p.q)}" target="_blank" rel="noopener">${t('open')}</a></div></div>
+   <button class="heart" data-fav="${p.k}" aria-pressed="${fav.includes(p.k)}" aria-label="Shortlist ${p.en}">${fav.includes(p.k)?HEART:HEART_O}</button></article>`).join(''):`<div class="card empty">${t('nothing')}</div>`}
+function vPlaces(){
+  return `<div class="chips" role="group" aria-label="Region" id="creg">${chipsReg()}</div>
+  <div class="map" id="lmap"><div id="lmapi"></div><small id="mapnote" hidden></small></div>
+  <div class="chips" role="group" aria-label="Category" id="ccat">${chipsCat()}</div><p class="sample" style="margin:-4px 0 14px">${t('approx')}</p><div id="plist">${listHTML()}</div>`;
+}
+/* ---------- real map: GSI tiles bundled with the app ---------- */
+let MAP=null,LAYER=null,MK=[];const TILES={},IMGC={},LOADED={},OV={};
+function loadBundle(n){if(LOADED[n])return LOADED[n];LOADED[n]=fetch('tiles-'+n+'.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{Object.assign(TILES,j.t);OV[n]=j.ov;return true}).catch(e=>{delete LOADED[n];throw e});return LOADED[n]}
+function tileImg(k){if(!IMGC[k])IMGC[k]=new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='data:image/webp;base64,'+TILES[k]});return IMGC[k]}
+function pinHTML(p,on){const col=on?'#d6334a':CATC[p.cat];return `<svg width="32" height="38" viewBox="-16 -35 32 38" style="overflow:visible"><rect x="-13" y="-32" width="26" height="26" rx="6" fill="#fff" stroke="${col}" stroke-width="3"/><polygon points="-6,-7 6,-7 0,1" fill="${col}"/><g transform="translate(-8,-27) scale(.667)" fill="${col}">${icon(p.cat,col).replace(/^<svg[^>]*>|<\/svg>$/g,'')}</g></svg>`}
+let GsiLayer=null;
+function initMap(){
+  const box=document.getElementById('lmapi');if(!box)return;
+  if(!window.L||!window.L.GridLayer){box.outerHTML=vMap();return}
+  if(!GsiLayer)GsiLayer=window.L.GridLayer.extend({createTile(c,done){const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');x.fillStyle='#eef2f7';x.fillRect(0,0,256,256);
+    let z=c.z,tx=c.x,ty=c.y,d=0;while(z>0&&d<9&&!TILES[`${z}/${tx}/${ty}`]){z--;tx>>=1;ty>>=1;d++}
+    const k=`${z}/${tx}/${ty}`;if(!TILES[k]){setTimeout(()=>done(null,cv),0);return cv}
+    tileImg(k).then(im=>{if(im){const n=1<<d,sz=256/n;x.imageSmoothingEnabled=true;x.drawImage(im,(c.x-(tx<<d))*sz,(c.y-(ty<<d))*sz,sz,sz,0,0,256,256)}done(null,cv)});return cv}});
+  MAP=window.L.map(box,{scrollWheelZoom:false,zoomSnap:1,maxZoom:18,minZoom:5}).setView([36.7,137.2],10);
+  MAP.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+  MAP.attributionControl.addAttribution('<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>');
+  LAYER=new GsiLayer({maxZoom:18}).addTo(MAP);
+  loadBundle('base').then(()=>LAYER.redraw()).catch(()=>{});
+  drawMarkers(true);
+}
+function drawMarkers(fit){
+  const list=filtered().filter(p=>!p.nomap);
+  if(!MAP){const sv=document.getElementById('mapsvg');if(sv)sv.outerHTML=vMap();return}
+  MK.forEach(m=>m.remove());MK=[];
+  const regs=[...new Set(list.map(p=>p.reg).concat(cat==='fav'?[]:[region]))];
+  const note=document.getElementById('mapnote');const miss=regs.filter(r=>!LOADED[r]);
+  if(miss.length&&note){note.hidden=false;note.textContent=pick('กำลังโหลดแผนที่…','Loading map…')}
+  const pts=(list.length||cat==='fav'?list:regionPlaces().filter(p=>!p.nomap)).map(p=>[p.lat,p.lng]);
+  const fitTo=(mn,mx)=>{if(!MAP||!pts.length)return;MAP.setMinZoom(5);MAP.setMaxZoom(18);const o={animate:false};if(pts.length===1)MAP.setView(pts[0],mx,o);else{const z=Math.max(mn,Math.min(mx,MAP.getBoundsZoom(window.L.latLngBounds(pts),false,window.L.point(60,60))));MAP.setView(window.L.latLngBounds(pts).getCenter(),z,o)}MAP.setMinZoom(mn);MAP.setMaxZoom(mx)};
+  if(fit&&cat==='fav')fitTo(5,16);
+  Promise.all(regs.map(r=>loadBundle(r).catch(()=>false))).then(ok=>{if(!MAP)return;if(fit&&cat!=='fav'&&OV[region])fitTo(OV[region][0],OV[region][1]);LAYER.redraw();if(note){const bad=ok.includes(false);note.hidden=!bad;note.textContent=bad?pick('โหลดแผนที่ไม่สำเร็จ ลองเปิดใหม่','Map failed to load; try again'):''}});
+  list.forEach(p=>{const m=window.L.marker([p.lat,p.lng],{icon:window.L.divIcon({className:'lpin',html:pinHTML(p,selPlace===p.k),iconSize:[32,38],iconAnchor:[16,36]}),title:p.en,zIndexOffset:selPlace===p.k?1000:0}).addTo(MAP);m.on('click',()=>pinSel(p.k));MK.push(m)});
+}
+function refreshPlaces(fit){const g=id=>document.getElementById(id);if(!g('plist'))return;g('creg').innerHTML=chipsReg();g('ccat').innerHTML=chipsCat();g('plist').innerHTML=listHTML();drawMarkers(fit)}
+
+const PHR=[['たすけて！','ช่วยด้วย!','Help!'],['病院はどこですか？','โรงพยาบาลอยู่ที่ไหน','Where is the hospital?'],['救急車を呼んでください','ช่วยเรียกรถพยาบาลให้หน่อย','Please call an ambulance'],['道に迷いました','เราหลงทาง','We are lost'],['予約しています。二人です。','จองไว้แล้ว 2 คน','We have a booking for two'],['車が雪で動きません','รถติดหิมะ ขยับไม่ได้','Our car is stuck in the snow'],['この駅に行きたいです','อยากไปสถานีนี้','I want to go to this station'],['財布をなくしました','ทำกระเป๋าเงินหาย','I lost my wallet']];
+const NOTE_F=[['hotel_hak',['โรงแรมฮาคุบะ (13–15 ม.ค.)','Hakuba hotel (13–15 Jan)']],['ins',['ประกันเดินทาง: บริษัท · เลขกรมธรรม์ · สายด่วน','Travel insurance: insurer · policy · hotline']]];
+function vSos(){
+  return `<h2 style="font-size:26px;margin:2px 0 14px">${t('sosH')}</h2>
+  <div class="sos"><a class="card call" href="tel:110"><b>110</b><span>${t('police')}</span><small>警察</small></a><a class="card call" href="tel:119"><b>119</b><span>${t('amb')}</span><small>救急 · 消防</small></a></div>
+  <section class="card pad"><h3 style="font-size:20px">${t('help')}</h3><ul class="rows">
+   <li><span>Japan Visitor Hotline<small>${pick('24 ชม. อังกฤษ/จีน/เกาหลี','24 h · English, Chinese, Korean')}</small></span><a href="tel:+815038162787">050-3816-2787</a></li>
+   <li><span>${pick('สถานทูตไทย โตเกียว','Royal Thai Embassy, Tokyo')}<small>3-14-6 Kami-Osaki, Shinagawa</small></span><a href="tel:+81357892433">03-5789-2433</a></li>
+   <li><span>Hotel Vischio Toyama<small>${pick('9–13 ม.ค. · ติดสถานีโทยามะ','9–13 Jan · at Toyama Station')}</small></span><a href="tel:+81764646639">076-464-6639</a></li>
+   <li><span>Yaesu Terminal Hotel<small>${pick('16–17 ม.ค. · ใกล้สถานีโตเกียว','16–17 Jan · near Tokyo Station')}</small></span><a href="tel:+81332813771">03-3281-3771</a></li>
+   <li><span>Sotetsu Fresa Inn ${pick('นากาโนะ','Nagano')}<small>${pick('15–16 ม.ค. · ติดต่อทางอีเมลเท่านั้น','15–16 Jan · email only')}</small></span><span class="num" style="white-space:normal;overflow-wrap:anywhere">fresa_nagano@sotetsu-group.jp</span></li>
+   <li><span>${pick('รถเช่า Ekirentacar นากาโนะ','Ekirentacar Nagano (rental car)')}<small>13 Jan 10:00 → 15 Jan 17:00</small></span><a href="tel:+81262278500">026-227-8500</a></li>
+   <li><span>${pick('ศูนย์จอง Setsugekka','Setsugekka booking centre')}<small>${pick('จ.–ศ. 10:00–15:00 เวลาญี่ปุ่น','Mon–Fri 10:00–15:00 JST')}</small></span><a href="tel:+81255438988">025-543-8988</a></li>
+   <li><span>JAF ${pick('รถเสีย · ติดหิมะ','road service · breakdowns')}<small>${pick('โทรจากมือถือ','From a mobile phone')}</small></span><a href="tel:%238139">#8139</a></li>
+  </ul></section>
+  <section class="card pad"><h3 style="font-size:20px">${t('flight')}</h3><ul class="rows">
+   <li><span>TG676 · BKK → NRT<small>${dlabel(0)} · ${pick('ออก 07:45','dep 07:45')}</small></span><span class="num">${pick('ถึง','arr')} 15:50</span></li>
+   <li><span>TG641 · NRT → BKK<small>${dlabel(DAYS.length-1)}</small></span><span class="num">${pick('ออก','dep')} 9:45</span></li></ul></section>
+  <h3 style="font-size:20px;margin:6px 0 4px">${t('phr')}</h3><p class="lbl" style="margin:0 0 10px">${t('phrSub')}</p>
+  <div class="phr">${PHR.map((p,i)=>`<button class="card" data-phr="${i}"><span class="jp">${p[0]}</span><small>${pick(p[1],p[2])}</small></button>`).join('')}</div>
+  <section class="card pad notes" style="margin-top:18px"><h3 style="font-size:20px">${t('mine')}</h3><p class="lbl" style="margin:2px 0 0">${t('mineSub')}</p>
+   ${NOTE_F.map(f=>`<label for="n-${f[0]}">${pick(f[1][0],f[1][1])}</label><textarea id="n-${f[0]}" data-note="${f[0]}" placeholder="${pick('ชื่อ · ที่อยู่ · เบอร์โทร','Name · address · phone')}"></textarea>`).join('')}</section>`;
+}
+
+/* ---------- router ---------- */
+let heroRAF=0;
+function render(){
+  cancelAnimationFrame(heroRAF);
+  const h=(location.hash||'#home').slice(1);let tab='home',html;
+  const m=h.match(/^day-(\d)$/);
+  if(m&&DAYS[+m[1]]){tab='days';html=vDay(+m[1])}
+  else if(h==='days'){tab='days';html=vDays()}
+  else if(h==='places'){tab='places';html=vPlaces()}
+  else if(h==='sos'){tab='sos';html=vSos()}
+  else html=vHome();
+  if(MAP){MAP.remove();MAP=null;MK=[]}
+  app.innerHTML=html;
+  document.documentElement.lang=L==='th'?'th':'en';
+  document.getElementById('lang').textContent=L==='th'?'EN':'ไทย';
+  document.querySelectorAll('#tabs a').forEach(a=>{a.textContent=t(a.dataset.t);a.toggleAttribute('aria-current',a.dataset.t===tab);if(a.dataset.t===tab)a.setAttribute('aria-current','page')});
+  if(tab==='home')startHero();
+  if(tab==='places')initMap();
+  if(tab==='sos')document.querySelectorAll('[data-note]').forEach(el=>{el.value=notes[el.dataset.note]||''});
+  window.scrollTo(0,0);
+}
+function startHero(){}
+
+/* ---------- events ---------- */
+document.getElementById('lang').addEventListener('click',()=>{L=L==='th'?'en':'th';store.set('lang',L);render()});
+document.getElementById('logo').addEventListener('click',()=>{location.hash='#home'});
+app.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g&&!g.disabled){location.hash='#day-'+g.dataset.go;return}
+  const r=e.target.closest('[data-reg]');if(r){region=r.dataset.reg;store.set('reg',region);if(cat==='fav')cat='all';selPlace=null;refreshPlaces(true);return}
+  const c=e.target.closest('[data-cat]');if(c){cat=c.dataset.cat;selPlace=null;refreshPlaces(true);return}
+  const f=e.target.closest('[data-fav]');if(f){const k=f.dataset.fav;fav=fav.includes(k)?fav.filter(v=>v!==k):[...fav,k];store.set('fav',fav);document.getElementById('plist').innerHTML=listHTML();if(cat==='fav')drawMarkers(false);return}
+  const p=e.target.closest('[data-pin]');if(p){pinSel(p.dataset.pin);return}
+  const ph=e.target.closest('[data-phr]');if(ph){const q=PHR[+ph.dataset.phr];document.getElementById('bigjp').textContent=q[0];document.getElementById('bigtx').textContent=pick(q[1],q[2]);document.getElementById('big').classList.add('on');document.getElementById('bigx').focus();return}
+});
+function pinSel(k){selPlace=k;document.getElementById('plist').innerHTML=listHTML();drawMarkers(false);const el=document.getElementById('pl-'+k);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
+app.addEventListener('keydown',e=>{const p=e.target.closest('[data-pin]');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pinSel(p.dataset.pin)}});
+app.addEventListener('change',e=>{const k=e.target.dataset.todo;if(k){done[k]=e.target.checked;store.set('todo',done)}});
+app.addEventListener('change',e=>{const k=e.target.dataset.dl;if(k){dlDone[k]=e.target.checked;store.set('dl',dlDone);const sc=scrollY;render();scrollTo(0,sc)}});
+app.addEventListener('input',e=>{const k=e.target.dataset.note;if(k){notes[k]=e.target.value;store.set('notes',notes)}});
+document.getElementById('bigx').addEventListener('click',()=>document.getElementById('big').classList.remove('on'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('big').classList.remove('on');
+  const m=(location.hash||'').match(/^#day-(\d)$/);if(m&&!e.target.closest('input,textarea')){const i=+m[1];if(e.key==='ArrowLeft'&&i>0)location.hash='#day-'+(i-1);if(e.key==='ArrowRight'&&i<DAYS.length-1)location.hash='#day-'+(i+1)}});
+addEventListener('hashchange',render);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+}
+</script>
+</body>
+</html>
