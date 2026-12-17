@@ -111,6 +111,10 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 .dl li.st-now{background:#fde8eb;margin:0 -12px;padding:0 12px}.dl li.st-ok b{color:var(--mute)}
 .dlalert{background:#d6334a;color:#fff;font-weight:700;border-radius:12px;padding:10px 12px;margin:8px 0;animation:dlp 1.6s ease-in-out infinite}@keyframes dlp{50%{opacity:.75}}
 .dlcard .btn{margin-top:12px}
+.phs{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:4px}.phs:empty{display:none}
+.ph{flex:none;width:84px;height:84px;padding:0;border:3px solid #1d2a4a;border-radius:12px;overflow:hidden;background:#fff;cursor:pointer}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.phrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}.phadd{cursor:pointer;min-height:40px;padding:6px 14px;font-size:15px}.phn{color:var(--mute);font-size:12px}
+.phv{position:fixed;inset:0;z-index:9999;background:rgba(15,20,35,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}.phv img{max-width:100%;max-height:74vh;border-radius:14px;border:3px solid #fff}.phv .phdel{color:#d6334a}
 .todo{list-style:none;margin:10px 0 0;padding:0}
 .todo li{border-top:2px dashed var(--soft)}
 .todo label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer}
@@ -319,7 +323,7 @@ const DAYS=[
 ['~11:15','move','kanigoya',['ไปท่าเรือชินมินาโตะ','แท็กซี่จาก Kanaya-machi ~20–25 นาที · ต้องถึงเคาน์เตอร์ประมูลก่อน 12:00'],['To Shinminato port','Taxi from Kanaya-machi, ~20–25 min · reach the auction desk before 12:00'],'新湊きっときと市場'],
 ['11:45','do','kanigoya',['ลงทะเบียนชมประมูล','เคาน์เตอร์พิเศษในตลาด Kittokito รับ 11:00–12:00 · ¥100/คน จ่ายหน้างาน'],['Auction check-in','Special desk inside Kittokito Market, 11:00–12:00 · ¥100 each, pay on the day'],'新湊きっときと市場',1],
 ['12:30','do','kanigoya',['ชมประมูลปูแดง','~30 นาที · ถ้าเรือไม่ออก วันนั้นงดประมูล'],['Red crab auction','~30 min · cancelled if the boats don’t go out'],'昼セリ',1],
-['13:00','eat','kanigoya',['ปูแดงต้มที่ Kanigoya','ปูแดง Koshi no Beni-gani ต้มทั้งตัว คนละตัว · ร้านเปิด 11:30–15:00 · จองผ่านโรงแรมแล้ว (ถามราคาและเวลาสั่งรอบสุดท้ายไว้)'],['Boiled red crab at Kanigoya','A whole boiled Koshi no Beni-gani each · open 11:30–15:00 · booked via the hotel (price and last order asked)'],'新湊かに小屋',1],
+['13:00','eat','kanigoya',['ปูแดงต้มที่ Kanigoya','ปูแดง Koshi no Beni-gani ต้มทั้งตัว คนละตัว · ร้านเปิด 11:30–15:00 · ขอให้โรงแรมโทรจองให้ (รอยืนยัน)'],['Boiled red crab at Kanigoya','A whole boiled Koshi no Beni-gani each · open 11:30–15:00 · hotel asked to book (awaiting confirmation)'],'新湊かに小屋',1],
 ['14:15','do','uchikawa',['เดินเล่นคลอง Uchikawa','หมู่บ้านชาวประมง เรือจอดริมคลอง สะพานสวย'],['Uchikawa Canal walk','Fishing boats, canal houses, pretty bridges'],'内川'],
 ['~15:30','move','toyst',['กลับโทยามะ','แท็กซี่ไปสถานีทาคาโอกะ แล้ว Ainokaze'],['Back to Toyama','Taxi to Takaoka Station, then Ainokaze'],'高岡駅'],
 ['15:50','do','cityhall',['จุดชมวิวศาลาว่าการโทยามะ','สูง 70 ม. เข้าฟรี วันธรรมดาเปิดถึง 18:00 · ฟ้าใสเห็นทาเตยามะ'],['Toyama City Hall Observation Tower','70 m up, free, weekdays to 18:00 · Tateyama on a clear day'],'富山市役所展望塔'],
@@ -710,7 +714,7 @@ function vDay(i){
    const q=p?p.q:(jp||en[0]);
    return `<article class="card pad item"><div class="kind">${icon(k,CATC[k])}${t(k).toUpperCase()}${bk?`<span class="bk">${t('bookT')}</span>`:''}<span class="t">${tm}</span></div>
     <h3>${nm}</h3>${jp?`<div class="jp">${jp}</div>`:''}<p>${nt}</p>
-    ${p?`<div class="acts"><a class="btn" href="${gm(q)}" target="_blank" rel="noopener">${icon('do','#d6334a')} ${t('map')}</a>${k!=='move'||pk==='nagst'?`<a class="btn" href="${gd(q,d.drive)}" target="_blank" rel="noopener">➜ ${t('nav')}</a>`:''}</div>`:''}</article>`}).join('');
+    ${p?`<div class="acts"><a class="btn" href="${gm(q)}" target="_blank" rel="noopener">${icon('do','#d6334a')} ${t('map')}</a>${k!=='move'||pk==='nagst'?`<a class="btn" href="${gd(q,d.drive)}" target="_blank" rel="noopener">➜ ${t('nav')}</a>`:''}</div>`:''}${p&&k==='eat'&&p.cat==='eat'?phBlock(pk):''}</article>`}).join('');
   return `<div class="framed"><img src="${sceneURL(d.sc)}" alt=""></div>
   <div class="dhead"><button class="arrow" data-go="${i-1}" ${i===0?'disabled':''} aria-label="Previous day">◀</button>
    <div class="mid"><div class="lbl">${i===todayIdx?'▶ '+t('today')+' · ':''}${t('dayW')} ${i} · ${dlabel(i)}</div><h2>${pick(d.th,d.en)}</h2></div>
@@ -749,7 +753,7 @@ function listHTML(){const list=filtered();
   return list.length?list.map(p=>`<article class="card place ${selPlace===p.k?'sel':''}" id="pl-${p.k}">
    <div class="badge">${icon(p.cat,CATC[p.cat])}</div>
    <div><h3>${p.en}</h3><div class="jp">${p.jp}</div><p>${pick(p.th_n,p.en_n)}</p>
-    <div class="acts"><a class="btn" href="${gd(p.q,p.reg==='hak'||p.k==='jigoku')}" target="_blank" rel="noopener">➜ ${t('nav')}</a><a class="btn" href="${gm(p.q)}" target="_blank" rel="noopener">${t('open')}</a></div></div>
+    <div class="acts"><a class="btn" href="${gd(p.q,p.reg==='hak'||p.k==='jigoku')}" target="_blank" rel="noopener">➜ ${t('nav')}</a><a class="btn" href="${gm(p.q)}" target="_blank" rel="noopener">${t('open')}</a></div>${p.cat==='eat'?phBlock(p.k):''}</div>
    <button class="heart" data-fav="${p.k}" aria-pressed="${fav.includes(p.k)}" aria-label="Shortlist ${p.en}">${fav.includes(p.k)?HEART:HEART_O}</button></article>`).join(''):`<div class="card empty">${t('nothing')}</div>`}
 function vPlaces(){
   return `<div class="chips" role="group" aria-label="Region" id="creg">${chipsReg()}</div>
@@ -817,6 +821,21 @@ function vSos(){
 
 /* ---------- router ---------- */
 let heroRAF=0;
+
+/* ---------- own food photos: stored only on this device (IndexedDB) ---------- */
+const PH={db:null,url:{}};
+function phDB(){if(!PH.db)PH.db=new Promise((res,rej)=>{try{const r=indexedDB.open('rts_photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return PH.db}
+function phTx(mode,fn){return phDB().then(db=>new Promise((res,rej)=>{const tx=db.transaction('p',mode);const st=tx.objectStore('p');const q=fn(st);tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)}))}
+function phAll(){return phTx('readonly',st=>st.getAll()).then(r=>r||[]).catch(()=>[])}
+function phURL(r){if(!PH.url[r.id])PH.url[r.id]=URL.createObjectURL(r.blob);return PH.url[r.id]}
+function phShrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const sc=Math.min(1,1280/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('encode')),'image/jpeg',.82)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('image'))};im.src=u})}
+function phBlock(k){return `<div class="phs" data-ph="${k}"></div><div class="phrow"><label class="btn phadd">📷 ${pick('เพิ่มรูป','Add photo')}<input type="file" accept="image/*" multiple data-phin="${k}" hidden></label><small class="phn">${pick('รูปเก็บในเครื่องนี้เท่านั้น','Saved on this device only')}</small></div>`}
+function phFill(){const els=document.querySelectorAll('.phs[data-ph]');if(!els.length)return;phAll().then(all=>{els.forEach(el=>{const mine=all.filter(r=>r.k===el.dataset.ph).sort((a,b)=>a.ts-b.ts);el.innerHTML=mine.map(r=>`<button class="ph" data-phv="${r.id}" aria-label="${pick('ดูรูป','View photo')}"><img src="${phURL(r)}" alt=""></button>`).join('')})})}
+function phView(id){phAll().then(all=>{const r=all.find(x=>x.id===id);if(!r)return;const ov=document.createElement('div');ov.className='phv';ov.innerHTML=`<img src="${phURL(r)}" alt=""><div class="acts"><button class="btn" data-phx>${pick('ปิด','Close')}</button><button class="btn phdel" data-phd="${id}">${pick('ลบรูปนี้','Delete photo')}</button></div>`;
+ ov.addEventListener('click',e=>{const d=e.target.closest('[data-phd]');if(d){if(!d.dataset.sure){d.dataset.sure=1;d.textContent=pick('แตะอีกครั้งเพื่อลบ','Tap again to delete');return}phTx('readwrite',st=>st.delete(id)).then(()=>{if(PH.url[id]){URL.revokeObjectURL(PH.url[id]);delete PH.url[id]}ov.remove();phFill()});return}if(e.target===ov||e.target.closest('[data-phx]'))ov.remove()});document.body.appendChild(ov)})}
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.phin;if(!k)return;const files=[...e.target.files];e.target.value='';
+ Promise.all(files.map(f=>phShrink(f).then(b=>phTx('readwrite',st=>st.put({id:k+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),k,ts:Date.now(),blob:b}))).catch(()=>null))).then(()=>phFill())});
+document.addEventListener('click',e=>{const v=e.target.closest&&e.target.closest('[data-phv]');if(v)phView(v.dataset.phv)});
 function render(){
   cancelAnimationFrame(heroRAF);
   const h=(location.hash||'#home').slice(1);let tab='home',html;
@@ -827,7 +846,7 @@ function render(){
   else if(h==='sos'){tab='sos';html=vSos()}
   else html=vHome();
   if(MAP){MAP.remove();MAP=null;MK=[]}
-  app.innerHTML=html;
+  app.innerHTML=html;phFill();
   document.documentElement.lang=L==='th'?'th':'en';
   document.getElementById('lang').textContent=L==='th'?'EN':'ไทย';
   document.querySelectorAll('#tabs a').forEach(a=>{a.textContent=t(a.dataset.t);a.toggleAttribute('aria-current',a.dataset.t===tab);if(a.dataset.t===tab)a.setAttribute('aria-current','page')});
