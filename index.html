@@ -89,8 +89,13 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 .avs{display:flex;justify-content:center;gap:14px;margin:-48px 0 12px}
 .avs .av{width:84px;height:84px;border:4px solid var(--line);border-radius:18px;box-shadow:4px 4px 0 var(--sh);background:#cfe3fa;overflow:hidden}
 .avs .av svg,.hero .chars>svg{display:block;width:100%;height:100%}
-.hero .chars{position:absolute;left:0;right:0;bottom:2%;height:62%;display:flex;justify-content:center;gap:1%;pointer-events:none}
-.hero .chars>svg{width:auto}
+.hero .chars{position:absolute;left:0;right:0;bottom:2%;height:69.75%;display:flex;justify-content:center;gap:1%;pointer-events:none}
+.hero .chars>svg{width:auto;overflow:visible}
+.avs .av svg{transform-origin:50% 90%;animation:avtilt 3.2s ease-in-out infinite}.avs .av+.av svg{animation-delay:-1.6s}@keyframes avtilt{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.track img{animation:trbump .4s steps(2) infinite}@keyframes trbump{50%{transform:translateY(-1.5px)}}
+.spk{opacity:0;animation:htw 2.7s ease-in-out infinite}@keyframes htw{40%,60%{opacity:.95}}
+.hbob{animation:hbob 1.6s ease-in-out infinite}@keyframes hbob{50%{transform:translateY(-7px)}}
+.hheart{opacity:0;transform-box:fill-box;transform-origin:50% 100%;animation:hheart 3.2s ease-out infinite 1s}@keyframes hheart{0%{opacity:0;transform:translateY(30px) scale(.5)}25%{opacity:1;transform:translateY(0) scale(1)}70%{opacity:1}100%{opacity:0;transform:translateY(-28px) scale(1.05)}}
 .greet{margin-top:52px}
 .count{display:flex;align-items:baseline;justify-content:center;gap:12px;margin:12px 0 8px}
 .count b{font-size:clamp(56px,18vw,84px);line-height:1;color:var(--red)}
@@ -546,7 +551,7 @@ function svgBE(vb){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb
 const VI='#1d2a4a';
 function charAt(fn,x,y,h,vb){const w=vb?h:h*200/320;return fn(vb).replace('<svg ',`<svg x="${x}" y="${y}" width="${w}" height="${h}" `)}
 const pairAt=(x,y,h)=>charAt(svgOH,x,y,h)+charAt(svgBE,x+h*170/320,y,h);
-function svgPair(){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 370 320">${svgOH().replace('<svg ','<svg x="0" y="0" width="200" height="320" ')}${svgBE().replace('<svg ','<svg x="170" y="0" width="200" height="320" ')}</svg>`}
+function svgPair(){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -40 370 360"><g class="hheart"><path d="M185 30c-6-8-18-6-18 4 0 8 10 13 18 20 8-7 18-12 18-20 0-10-12-12-18-4z" fill="#ff6b8a" stroke="#fff" stroke-width="3"/></g><g class="hbob">${svgOH().replace('<svg ','<svg x="0" y="0" width="200" height="320" ')}${svgBE().replace('<svg ','<svg x="170" y="0" width="200" height="320" ')}</g></svg>`}
 const faceAt=(fn,x,y,s)=>charAt(fn,x,y,s,fn===svgOH?'30 20 140 140':'28 22 144 144');
 function vgrad(id,stops){return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops.map((c,i)=>`<stop offset="${i/(stops.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>`}
 function vsky(id,stops,h=180){return `<defs>${vgrad(id,stops)}</defs><rect width="320" height="${h}" fill="url(#${id})"/>`}
@@ -556,7 +561,7 @@ function vmtn(pk,base,col,shade,snow=1){return pk.map(([cx,h,w])=>{const t=base-
  if(snow){const k=.34,sl=cx-w/2*k,sr=cx+w/2*k,sy=t+h*k;s+=`<path d="M${cx} ${t}L${sr} ${sy}L${cx+w*.07} ${sy-4}L${cx} ${sy+3}L${cx-w*.08} ${sy-3}L${sl} ${sy}Z" fill="#fff"/>`}
  return s}).join('')}
 function vsea(y0,y1,a='#4f93e0',b='#2f6fc4'){let s=`<defs>${vgrad('sea'+y0,[a,b])}</defs><rect y="${y0}" width="320" height="${y1-y0}" fill="url(#sea${y0})"/>`;
- for(let i=0;i<9;i++){const y=y0+4+((i*7)%(y1-y0-6)),x=(i*53)%300;s+=`<path d="M${x} ${y}q6 -3 12 0t12 0" stroke="#bfe0ff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>`}return s}
+ for(let i=0;i<9;i++){const y=y0+4+((i*7)%(y1-y0-6)),x=(i*53)%300;s+=`<path d="M${x} ${y}q6 -3 12 0t12 0" stroke="#bfe0ff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8" class="s-wave" style="animation-delay:-${(i*.45).toFixed(2)}s"/>`}return s}
 function vsnow(y){return `<path d="M0 ${y+6}Q60 ${y-6} 130 ${y+2}T320 ${y}V180H0Z" fill="#f4f8ff"/><path d="M0 ${y+30}Q90 ${y+18} 180 ${y+28}T320 ${y+24}V180H0Z" fill="#e3ecf8"/>`}
 function vpine(x,by,h){const w=h*.62;let s=`<rect x="${x-3}" y="${by-8}" width="6" height="9" rx="2" fill="#7a5236"/>`;
  for(let i=0;i<3;i++){const t=by-h+i*h*.26,bw=w*(.55+i*.22),bb=t+h*.42;s+=`<path d="M${x} ${t}Q${x+bw*.2} ${bb-6} ${x+bw/2} ${bb}H${x-bw/2}Q${x-bw*.2} ${bb-6} ${x} ${t}Z" fill="#2f6b55"/><path d="M${x} ${t}Q${x+bw*.12} ${t+h*.12} ${x+bw*.25} ${t+h*.2}Q${x} ${t+h*.15} ${x-bw*.25} ${t+h*.2}Q${x-bw*.12} ${t+h*.12} ${x} ${t}Z" fill="#fff"/>`}return s}
@@ -575,7 +580,7 @@ function vcrab(x,y,s=1){return `<g transform="translate(${x},${y}) scale(${s})" 
 function vmonkey(x,y,s=1){return `<g transform="translate(${x},${y}) scale(${s})" stroke="${VI}" stroke-width="2" stroke-linejoin="round"><circle cx="0" cy="0" r="13" fill="#9a7a62"/><ellipse cx="0" cy="-12" rx="8" ry="3" fill="#fff" stroke="none"/><ellipse cx="0" cy="2" rx="8" ry="7" fill="#eda7a0"/><circle cx="-3" cy="0" r="1.4" fill="${VI}" stroke="none"/><circle cx="3" cy="0" r="1.4" fill="${VI}" stroke="none"/><path d="M-2 5Q0 6 2 5" fill="none"/></g>`}
 function vboat(x,y,s=1,c='#d6334a'){return `<g transform="translate(${x},${y}) scale(${s})" stroke="${VI}" stroke-width="2" stroke-linejoin="round"><path d="M-30 0H30L22 12H-24Z" fill="#fff"/><path d="M-30 0H30" stroke="${c}" stroke-width="4"/><rect x="-6" y="-14" width="16" height="14" rx="2" fill="#e8eef8"/><path d="M14 -24V0" /><path d="M14 -24L26 -14" stroke="#9aa3b5"/></g>`}
 const VS={
-hero(){return vsky('hs',['#b9a8f0','#d8bdf0','#f4cfdc'],110)+vcloud(40,26,.9)+vcloud(250,18,1.1)+vcloud(150,40,.6)+vmtn([[40,46,110],[110,62,130],[180,52,120],[252,66,140],[312,40,90]],104,'#6f86c8','#5a6fb5')+vsea(100,126)+vsnow(124)+vpine(28,168,62)+vpine(296,170,70)+vtorii(254,118,1)},
+hero(){return vsky('hs',['#b9a8f0','#d8bdf0','#f4cfdc'],110)+vcloud(40,26,.9)+vcloud(250,18,1.1)+vcloud(150,40,.6)+vmtn([[40,46,110],[110,62,130],[180,52,120],[252,66,140],[312,40,90]],104,'#6f86c8','#5a6fb5')+vsea(100,126)+'<g fill="#fff">'+[[60,108],[118,114],[170,106],[214,116],[286,110],[92,119]].map(([x,y],i)=>`<rect class="spk" style="animation-delay:${i*.45}s" x="${x}" y="${y}" width="7" height="1.6" rx=".8"/>`).join('')+'</g>'+vsnow(124)+vpine(28,168,62)+vpine(296,170,70)+vtorii(254,118,1)},
 depart(){let s=vsky('ds',['#3a3b86','#8a5aa0','#e07a8c','#f8b878'],130)+`<circle cx="250" cy="40" r="16" fill="#ffe6a8"/>`;
  for(let i=0;i<14;i++){const h=24+((i*37)%40);s+=`<rect x="${i*24}" y="${100-h}" width="20" height="${h+30}" fill="#3d3a74"/>`;for(let w=0;w<3;w++)s+=`<rect x="${i*24+4+(w%2)*7}" y="${104-h+w*9}" width="4" height="4" fill="${(i+w)%3?'#ffd66b':'#56519a'}"/>`}
  s+=`<path d="M150 118Q230 96 320 112V132H150Z" fill="#e6ebf4" stroke="${VI}" stroke-width="2"/>${[0,1,2,3,4,5,6].map(i=>`<rect x="${166+i*21}" y="${112}" width="12" height="16" rx="2" fill="#8fb4dc"/>`).join('')}`+vplane(178,46,.7,-14)
@@ -604,8 +609,8 @@ crab(){let s=vsky('cs',['#86c0f4','#bfe0fb'],78)+vcloud(60,22)+vmtn([[210,30,110
 ski(){let s=vsky('ks2',['#4f9ced','#9ccbf6'],110)+vcloud(250,22)+vmtn([[60,60,150],[170,74,170],[280,58,140]],110,'#a3b6e2','#8399cf');
  s+=`<path d="M0 74Q160 86 320 150V180H0Z" fill="#f4f8ff"/><path d="M0 120Q140 132 320 170V180H0Z" fill="#e3ecf8"/>`;
  [[20,92],[44,98],[72,104],[102,110],[288,150],[304,160]].forEach(([x,y])=>s+=vpine(x,y,28));
- s+=`<path d="M0 30L320 70" stroke="#555" stroke-width="1.6"/>${[50,130,210,290].map(x=>{const y=30+x/8;return `<path d="M${x} ${y}V${y+10}" stroke="#555" stroke-width="1.5"/><rect x="${x-7}" y="${y+10}" width="14" height="6" rx="2" fill="#d6334a" stroke="${VI}" stroke-width="1.5"/>`}).join('')}`;
- s+=charAt(svgOH,72,50,104)+`<path d="M60 152L150 162" stroke="#d6334a" stroke-width="5" stroke-linecap="round"/>`+charAt(svgBE,170,62,104)+`<path d="M158 166L250 176" stroke="#2b3a67" stroke-width="5" stroke-linecap="round"/>`;
+ s+=`<path d="M0 30L320 70" stroke="#555" stroke-width="1.6"/><g class="s-lift">${[50,130,210,290].map(x=>{const y=30+x/8;return `<path d="M${x} ${y}V${y+10}" stroke="#555" stroke-width="1.5"/><rect x="${x-7}" y="${y+10}" width="14" height="6" rx="2" fill="#d6334a" stroke="${VI}" stroke-width="1.5"/>`}).join('')}</g>`;
+ s+=`<g class="s-ski">`+charAt(svgOH,72,50,104)+`<path d="M60 152L150 162" stroke="#d6334a" stroke-width="5" stroke-linecap="round"/></g><g class="s-ski" style="animation-delay:-1.6s">`+charAt(svgBE,170,62,104)+`<path d="M158 166L250 176" stroke="#2b3a67" stroke-width="5" stroke-linecap="round"/></g>`;
  return s+`<g stroke="${VI}" stroke-width="2" stroke-linejoin="round"><path d="M250 132Q252 120 266 118H292Q304 120 306 132V142H250Z" fill="#d6334a"/><path d="M262 120H292L298 130H258Z" fill="#cfe6ff"/><circle cx="262" cy="143" r="6" fill="#333"/><circle cx="296" cy="143" r="6" fill="#333"/></g>`+vflakes(22,7)},
 harbor(){let s=vsky('hb',['#2f7fe0','#6fb0f2','#b7dbfa'],120)+vcloud(40,20,.8);
  s+=vmtn([[20,52,90],[78,86,130],[140,72,120],[200,92,140],[262,76,130],[316,56,100]],124,'#8aa0d4','#6f86c0')+`<rect y="118" width="320" height="10" fill="#e8eef8"/>`;
@@ -614,7 +619,7 @@ harbor(){let s=vsky('hb',['#2f7fe0','#6fb0f2','#b7dbfa'],120)+vcloud(40,20,.8);
 monkey(){let s=vsky('ms',['#a9c4e6','#dce7f5'],100)+`<g stroke="${VI}" stroke-width="2"><path d="M196 46L262 30L320 46Z" fill="#3d3f4f"/><path d="M200 46H320V54H200Z" fill="#4a4c5e"/><rect x="214" y="54" width="6" height="30" fill="#b23a2f"/><rect x="296" y="54" width="6" height="30" fill="#b23a2f"/><path d="M196 46L262 30L320 46" stroke="#fff" stroke-width="3" fill="none"/></g>`;
  [[20,96],[60,92],[100,98],[150,94],[190,100]].forEach(([x,y])=>s+=vpine(x,y,40));
  s+=vsnow(92)+`<ellipse cx="150" cy="140" rx="96" ry="26" fill="#7d8a99" stroke="${VI}" stroke-width="2.2"/><ellipse cx="150" cy="138" rx="84" ry="19" fill="#5fb8c4"/><ellipse cx="140" cy="132" rx="50" ry="6" fill="#8fe3ea" opacity=".7"/>`;
- for(let i=0;i<7;i++)s+=`<path d="M${90+i*20} 126q-6 -10 0 -18t0 -16" stroke="#fff" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round"/>`;
+ for(let i=0;i<7;i++)s+=`<path d="M${90+i*20} 126q-6 -10 0 -18t0 -16" stroke="#fff" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round" class="s-steam" style="animation-delay:-${(i*.43).toFixed(2)}s"/>`;
  return s+vmonkey(116,138,1.1)+vmonkey(152,134,1.2)+vmonkey(188,140,1)+charAt(svgBE,4,60,108)+charAt(svgOH,250,60,108)+vflakes(26,11)},
 train(){let s=vsky('ts',['#5ea9ef','#a6d3f7'],100)+vcloud(60,20)+vcloud(240,30,.8)+vmtn([[40,46,120],[130,70,160],[220,56,140],[300,48,110]],100,'#9db0de','#8197cc')+vsea(96,130);
  s+=`<rect y="128" width="320" height="8" fill="#8a7a66" stroke="${VI}" stroke-width="1.5"/>${[20,80,140,200,260].map(x=>`<path d="M${x} 136V180H${x+20}V136Q${x+10} 128 ${x} 136Z" fill="#7a6b58"/>`).join('')}`;
@@ -624,7 +629,18 @@ home(){let s=vsky('hs2',['#141c44','#2a3170','#7a5a9a','#e7907c'],180)+vflakes(2
  for(let i=0;i<20;i++){const h=30+((i*41)%60);s+=`<rect x="${i*16}" y="${150-h}" width="14" height="${h+30}" fill="#20284f"/>`;for(let w=0;w<4;w++)s+=`<rect x="${i*16+3+(w%2)*5}" y="${154-h+w*10}" width="3" height="4" fill="${(i*3+w)%4?'#ffd66b':'#2b3566'}"/>`}
  return s+vplane(40,40,.8,-12)+`<rect y="160" width="320" height="20" fill="#1a2148"/>`+pairAt(100,66,112)}
 };
-function sceneSVG(id){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" stroke-linecap="round">${(VS[id]||VS.hero)()}</svg>`}
+/* simple looping motion for every scene (CSS inside the SVG, so it also plays in <img>) */
+const SANIM=`<style>@keyframes s-drift{50%{transform:translateX(12px)}}@keyframes s-fall{to{transform:translateY(180px)}}@keyframes s-bob{50%{transform:translateY(-3px)}}@keyframes s-wave{50%{transform:translateX(5px)}}@keyframes s-rock{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}@keyframes s-rumble{50%{transform:translateY(.8px)}}@keyframes s-run{from{transform:translateX(var(--a))}to{transform:translateX(var(--b))}}@keyframes s-lift{0%,100%{transform:translate(-40px,-5px)}50%{transform:translate(40px,5px)}}@keyframes s-ski{0%,100%{transform:translate(-18px,-2px)}50%{transform:translate(18px,2px)}}@keyframes s-steam{0%{opacity:0;transform:translateY(6px)}40%{opacity:.6}100%{opacity:0;transform:translateY(-12px)}}
+.s-drift{animation:s-drift 9s ease-in-out infinite}.s-fall{animation:s-fall 14s linear infinite}.s-bob{animation:s-bob 1.8s ease-in-out infinite}.s-float{animation:s-bob 2.6s ease-in-out infinite}.s-wave{animation:s-wave 3s ease-in-out infinite}.s-rock,.s-wig{transform-box:fill-box;transform-origin:50% 100%;animation:s-rock 2.8s ease-in-out infinite}.s-wig{animation-duration:1.3s}.s-rumble{animation:s-rumble .36s steps(2) infinite}.s-steam{animation:s-steam 3s ease-out infinite}.s-run{animation:s-run 10s linear infinite}.s-lift{animation:s-lift 7s ease-in-out infinite}.s-ski{animation:s-ski 3.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>`;
+const sWrap=(f,cls,dl)=>(...a)=>`<g class="${cls}"${dl?` style="animation-delay:-${dl(...a)}s"`:''}>${f(...a)}</g>`;
+vcloud=sWrap(vcloud,'s-drift',x=>(x%9).toFixed(1));
+{const f=vflakes;vflakes=(n,seed)=>`<g class="s-fall">${f(n,seed)}<g transform="translate(0,-180)">${f(n,seed)}</g></g>`}
+{const f=charAt;charAt=(fn,x,y,h,vb)=>vb?f(fn,x,y,h,vb):`<g class="s-bob">${f(fn,x,y,h,vb)}</g>`}
+const sRun=(x,w,a,b,dur)=>`<g class="s-run" style="--a:${a.toFixed(0)}px;--b:${b.toFixed(0)}px;animation-duration:${dur}s">`;
+{const f=sWrap(vplane,'s-float');vplane=(x,y,sc=1,r=-8)=>{const w=90*sc;return sRun(x,w,-x-w-12,332-x,9)+f(x,y,sc,r)+'</g>'}}vboat=sWrap(vboat,'s-rock',x=>(x%5).toFixed(1));vcrab=sWrap(vcrab,'s-wig');vmonkey=sWrap(vmonkey,'s-float',x=>((x%13)/5).toFixed(1));{const f=sWrap(vshink,'s-rumble');vshink=(x,y,len,...r)=>{const w=len+56;return sRun(x,w,-x-w-8,328-x,9)+f(x,y,len,...r)+'</g>'}}
+{const f=sWrap(vsetsu,'s-rumble');vsetsu=(x,y,len,faces)=>{const w=len+26;return sRun(x,w,-x-w-8,328-x,9)+f(x,y,len,faces)+'</g>'}}
+function sceneSVG(id){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" stroke-linecap="round">${SANIM}${(VS[id]||VS.hero)()}</svg>`}
 
 function duo(x,X,Y,s=2){spr(x,PA,palA,X,Y,s);spr(x,PB,palB,X+15*s,Y,s)}
 function face(x,X,Y,pal,man){R(x,X,Y,8,8,pal.F);R(x,X+2,Y+4,1,1,'#1b1b1b');R(x,X+5,Y+4,1,1,'#1b1b1b');R(x,X+3,Y+6,2,1,pal.M);if(man){R(x,X,Y,8,2,pal.H);R(x,X-1,Y+2,10,1,pal.h);R(x,X,Y+3,1,2,pal.K);R(x,X+7,Y+3,1,2,pal.K)}else{R(x,X,Y,8,2,pal.K);R(x,X,Y+2,1,6,pal.K);R(x,X+7,Y+2,1,6,pal.K);R(x,X+1,Y+2,3,1,pal.K)}}
