@@ -1,0 +1,3 @@
+// Plan A app was cancelled. Clears its own caches and unregisters; from the main app's cache it removes only its own /plan-a/ entries.
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('rtsA-')).map(k=>caches.delete(k)))).then(()=>caches.keys()).then(ks=>Promise.all(ks.filter(k=>k.startsWith('rts-')).map(k=>caches.open(k).then(c=>c.keys().then(rs=>Promise.all(rs.filter(r=>r.url.includes('/plan-a/')).map(r=>c.delete(r)))))))).then(()=>self.registration.unregister()).then(()=>self.clients.matchAll({type:'window'})).then(cs=>cs.forEach(c=>c.navigate(c.url))))});
